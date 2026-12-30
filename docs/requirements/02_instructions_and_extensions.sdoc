@@ -1,0 +1,159 @@
+[DOCUMENT]
+TITLE: Instructions, Skills, MCP Servers, and Commands
+UID: JCC-EXT
+VERSION: 0.1.0
+
+[[SECTION]]
+TITLE: Canonical Agent Instructions
+
+[TEXT]
+STATEMENT: >>>
+This document specifies how global and repository-level instructions (``AGENTS.md`` and ``CLAUDE.md``), declarative skills via ``Kyure-A/agent-skills-nix``, the explicit cross-agent handoff skill, MCP servers, and custom commands are managed from a single source of truth.
+<<<
+
+[REQUIREMENT]
+UID: REQ-EXT-001
+STATUS: Active
+TAGS: instructions, ssot
+TITLE: Canonical Global AGENTS.md with Zero Duplication
+STATEMENT: >>>
+Default global agent instructions shall reside in ``jean-claude-code`` (with module options allowing consumers to append or override content) and shall be exposed to every enabled agent exclusively via symlinks pointing to a single canonical ``AGENTS.md`` file (``~/.claude/CLAUDE.md``, ``~/.gemini/config/AGENTS.md``, and ``~/.config/opencode/AGENTS.md``). Instruction files shall never be copied.
+<<<
+RATIONALE: >>>
+Each agent checks a different global instruction path, with Claude Code expecting ``CLAUDE.md`` while Antigravity and OpenCode2 read ``AGENTS.md``. Linking all three paths to one canonical ``AGENTS.md`` guarantees identical behavior across agents with zero drift.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-002
+- TYPE: Parent
+  VALUE: GOAL-003
+
+[REQUIREMENT]
+UID: REQ-EXT-002
+STATUS: Active
+TAGS: instructions, git, ssot
+TITLE: Repository-Level AGENTS.md to CLAUDE.md Linking
+STATEMENT: >>>
+The module shall provide a lightweight repository helper command and/or git hook mechanism that keeps ``AGENTS.md`` as the sole authored instruction file inside a repository and ensures ``CLAUDE.md`` exists only as a relative symlink (``CLAUDE.md -> AGENTS.md``), never as a duplicated regular file.
+<<<
+RATIONALE: >>>
+Project-level instructions follow the same single-source-of-truth principle as global instructions. A relative symlink works identically across Linux, WSL, and macOS checkouts and refuses to silently overwrite an existing non-symlink ``CLAUDE.md`` without explicit user consent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-003
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Declarative Skills via agent-skills-nix
+
+[REQUIREMENT]
+UID: REQ-EXT-003
+STATUS: Active
+TAGS: skills, agent-skills-nix
+TITLE: Automatic agent-skills-nix Activation
+STATEMENT: >>>
+The agents module shall automatically import and activate ``Kyure-A/agent-skills-nix`` and configure skill deployment targets for whichever agents in ``{claude, antigravity, opencode}`` are enabled. If the upstream built-in Antigravity target path differs from ``~/.gemini/config/skills``, the module shall explicitly override its destination path so Antigravity discovers all enabled skills.
+<<<
+RATIONALE: >>>
+Consumers should not have to manually wire ``agent-skills-nix`` inputs, targets, and destination overrides in every host configuration. Coupling target activation directly to the module's per-agent enable flags keeps skills synchronized automatically.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-003
+
+[REQUIREMENT]
+UID: REQ-EXT-004
+STATUS: Active
+TAGS: skills, taxonomy
+TITLE: Bundled Categorized Skills Repository
+STATEMENT: >>>
+``jean-claude-code`` shall provide its own ``skills/`` directory organized into domain subfolders (such as ``workflow/`` and reserved/ready folders for future ``requirements/``, ``planning/``, and ``coding/`` skills). Each skill shall contain a valid ``SKILL.md`` with YAML frontmatter and shall be consumable as an ``agent-skills-nix`` source both automatically by the module and independently by external flakes.
+<<<
+RATIONALE: >>>
+Most domain skills will be authored incrementally later. Establishing a categorized folder layout now prevents reorganizing paths later and lets ``agent-skills-nix`` discover and selectively enable skills cleanly as they are added.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-003
+- TYPE: Parent
+  VALUE: GOAL-005
+
+[REQUIREMENT]
+UID: REQ-EXT-005
+STATUS: Active
+TAGS: skills, scope
+TITLE: Deferred External Skill Sources
+STATEMENT: >>>
+No external third-party skill repositories shall be wired by default in the initial release. The module shall leave ``agent-skills-nix`` source configuration open so consumers can attach external skill sources later without modifying module internals.
+<<<
+RATIONALE: >>>
+External skill source curation is intentionally deferred to a separate discussion. Keeping the initial dependency graph minimal reduces surprise supply-chain coupling and keeps the baseline clean.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-005
+
+[REQUIREMENT]
+UID: REQ-EXT-006
+STATUS: Active
+TAGS: skills, handoff, agents
+TITLE: Explicit On-Demand Cross-Agent Handoff Skill
+STATEMENT: >>>
+``jean-claude-code`` shall bundle a handoff skill enabling users to capture current task context, decisions, open questions, and next steps so work can resume seamlessly in another agent (Claude Code, Antigravity, or OpenCode2). Handoff files shall only be created or updated upon explicit invocation (never automatically on normal turns) and shall support targeting either the current repository/folder or a global user handoff location.
+<<<
+RATIONALE: >>>
+Smooth switching between agents mid-task benefits from a structured transfer artifact, but writing handoff files automatically on every turn creates noise and unwanted git diffs. Making handoff opt-in with selectable local vs. global scope keeps working trees clean while supporting both repo-bound and cross-repo work.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-005
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Shared MCP Servers and Custom Commands
+
+[REQUIREMENT]
+UID: REQ-EXT-007
+STATUS: Active
+TAGS: mcp, ssot
+TITLE: Unified MCP Server Configuration
+STATEMENT: >>>
+The agents module shall allow MCP servers to be defined once and shall project them into each enabled agent's native MCP configuration format: Claude Code MCP configuration, Antigravity ``~/.gemini/config/mcp_config.json``, and OpenCode2 ``opencode.json``.
+<<<
+RATIONALE: >>>
+Defining MCP servers separately for each agent leads to mismatched tool availability and duplicated command arguments. Translating a single canonical definition into each agent's schema ensures consistent tool access across all three CLIs.
+<<<
+COMMENT: >>>
+Antigravity requires Streamable HTTP (``url``) for remote MCP servers and does not support legacy SSE endpoints directly. Projection logic should document or reject unsupported transports explicitly.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-003
+
+[REQUIREMENT]
+UID: REQ-EXT-008
+STATUS: Active
+TAGS: commands, ssot
+TITLE: Shared Custom Commands
+STATEMENT: >>>
+The agents module shall allow custom commands/prompts to be defined once and shall deploy them into each enabled agent's native command or prompt discovery mechanism so identical user-invoked workflows are available across Claude Code, Antigravity, and OpenCode2.
+<<<
+RATIONALE: >>>
+Recurring workflows (such as invoking handoff, summarizing status, or setting up repository links) should feel identical regardless of which agent is active in the current tab.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-003
+
+[[/SECTION]]

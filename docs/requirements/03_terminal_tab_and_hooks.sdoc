@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Terminal Tab Titles and Lifecycle Status Hooks
+UID: JCC-TERM
+VERSION: 0.1.0
+
+[[SECTION]]
+TITLE: Tab Topic and Live Status Requirements
+
+[TEXT]
+STATEMENT: >>>
+This document specifies how terminal tab titles reflect each agent session's topic and working/waiting status across WSL and macOS (Ghostty), and how lifecycle hooks are adapted across Claude Code, Antigravity, and OpenCode2.
+<<<
+
+[REQUIREMENT]
+UID: REQ-TERM-001
+STATUS: Active
+TAGS: terminal, title
+TITLE: Set-Once Tab Topic with On-Demand Renaming
+STATEMENT: >>>
+Starting an agent session shall initialize the terminal tab topic once (defaulting to a sensible context such as the repository or current directory name, or an explicit launch argument) and preserve that topic throughout the session. The module shall provide a simple command or helper mechanism allowing the user to rename the active session's tab topic at any time.
+<<<
+RATIONALE: >>>
+A topic that constantly changes or gets overwritten by agent internals makes scanning multiple open tabs difficult. Setting the topic once with explicit renaming gives predictable tab identity while staying adaptable when a session's focus shifts.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-004
+
+[REQUIREMENT]
+UID: REQ-TERM-002
+STATUS: Active
+TAGS: terminal, hooks, status
+TITLE: Working and Waiting Status Indicators via Hooks
+STATEMENT: >>>
+Agent lifecycle hooks shall update the terminal tab title prefix to an hourglass symbol (``⏳``) when the agent is actively working and a single stop symbol (``🛑``) for any state requiring user input—including both normal turn completion waiting for chat and permission/approval prompts. No distinct third icon or desktop notification is required. Both status symbols shall be configurable via module options.
+<<<
+RATIONALE: >>>
+Clear two-state visual markers let the user spot at a glance which tabs are still running and which tabs need attention, without switching through every terminal tab. Treating any required user input uniformly keeps visual scanning minimal and unambiguous.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-004
+
+[REQUIREMENT]
+UID: REQ-TERM-003
+STATUS: Active
+TAGS: terminal, hooks, parity
+TITLE: Cross-Agent Lifecycle Hook Parity
+STATEMENT: >>>
+Equivalent working and waiting status transitions shall be wired natively for all three supported agents: Claude Code lifecycle hooks (using ``terminalSequence`` and disabling conflicting built-in title overwrites as needed), Antigravity global ``~/.gemini/config/hooks.json`` (``PreInvocation`` to working, ``Stop`` to waiting), and OpenCode2 plugin event listeners (``session.status`` and ``session.idle``).
+<<<
+RATIONALE: >>>
+Each agent exposes a distinct hook contract and stdout/TTY behavior. Encapsulating the three thin adapters around one shared title-formatting helper keeps behavior identical and minimizes duplicated logic.
+<<<
+COMMENT: >>>
+In Antigravity, ``hooks.json`` stdout is parsed strictly with protojson, so hook scripts must emit valid JSON (e.g., ``{}``) on stdout and never leak escape sequences into stdout.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-004
+
+[REQUIREMENT]
+UID: REQ-TERM-004
+STATUS: Active
+TAGS: terminal, wsl, ghostty
+TITLE: Cross-Terminal Compatibility for WSL and macOS Ghostty
+STATEMENT: >>>
+Tab title updates shall use standard OSC escape sequences compatible with Windows Terminal (WSL) and Ghostty (macOS), avoid fighting with shell prompt title hooks or built-in agent title updates, and restore the normal shell tab title cleanly when the agent process exits.
+<<<
+RATIONALE: >>>
+Both Windows Terminal and Ghostty honor OSC 0/2 title updates, but conflicting writers (shell ``PROMPT_COMMAND``/``precmd`` or agent auto-titles) cause flickering or clobbered status prefixes. Restoring the title on exit keeps the tab accurate once back at the shell prompt.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-004
+- TYPE: Parent
+  VALUE: CONS-002
+
+[REQUIREMENT]
+UID: REQ-TERM-005
+STATUS: Active
+TAGS: terminal, hooks, reliability
+TITLE: Fast Fail-Open Hook Execution
+STATEMENT: >>>
+Title and status hook handlers shall execute quickly and fail open so that a missing TTY, unsupported terminal emulator, non-interactive invocation, or unexpected hook error never blocks, delays, or interrupts agent execution.
+<<<
+RATIONALE: >>>
+Lifecycle hooks run on the critical path of agent turns (for example, Antigravity executes ``PreInvocation`` before every model call). Failing open protects usability and prevents cosmetic terminal features from breaking real work.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-004
+
+[REQUIREMENT]
+UID: REQ-TERM-006
+STATUS: Active
+TAGS: terminal, tmux, format
+TITLE: tmux OSC Passthrough and Minimal Title Format
+STATEMENT: >>>
+When running inside ``tmux`` (``$TMUX`` set), OSC title escape sequences shall be wrapped using ``tmux`` DCS passthrough escaping so updates reach the outer terminal tab bar (``zellij`` is out of scope for now). The rendered tab title format shall be minimal—``<symbol> <topic>``—with no agent tag prefix (e.g., no ``[cc]``, ``[agy]``, or ``[oc]``).
+<<<
+RATIONALE: >>>
+``tmux`` is used alongside Windows Terminal (WSL) and Ghostty (macOS) and requires DCS passthrough for OSC title updates to propagate out to the host terminal tab bar. Omitting agent prefixes keeps tab labels short and scannable while deferring unused multiplexer support.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-004
+- TYPE: Parent
+  VALUE: CONS-002
+
+[[/SECTION]]

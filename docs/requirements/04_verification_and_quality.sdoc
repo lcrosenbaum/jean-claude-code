@@ -1,0 +1,78 @@
+[DOCUMENT]
+TITLE: Verification, Testing, and Maintenance
+UID: JCC-QA
+VERSION: 0.1.0
+
+[[SECTION]]
+TITLE: Automated Checks and Agent Governance
+
+[TEXT]
+STATEMENT: >>>
+This document defines automated verification expectations via ``nix flake check``, StrictDoc validation, privacy hygiene, and governance rules for future coding agents modifying ``jean-claude-code``.
+<<<
+
+[REQUIREMENT]
+UID: REQ-QA-001
+STATUS: Active
+TAGS: verification, flake, testing
+TITLE: Automated nix flake check Suite
+STATEMENT: >>>
+``nix flake check`` shall validate Home Manager module evaluation (including representative enable-flag combinations), canonical symlink and zero-duplication invariants, bundled skill structure (``SKILL.md`` presence and required YAML frontmatter), and syntax/unit checks for hook and helper scripts across supported systems.
+<<<
+RATIONALE: >>>
+Testing module evaluation and invariants automatically prevents broken Home Manager configurations, accidental file copies, malformed skill metadata, or syntax errors in cross-platform shell and plugin scripts from reaching consumer machines.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-006
+- TYPE: Parent
+  VALUE: CONS-002
+
+[REQUIREMENT]
+UID: REQ-QA-002
+STATUS: Active
+TAGS: verification, strictdoc, traceability
+TITLE: StrictDoc Validation in Flake Checks
+STATEMENT: >>>
+``nix flake check`` shall execute ``strictdoc export`` against ``docs/requirements/`` to verify ``.sdoc`` syntax compliance, global UID uniqueness, and parent-child traceability link integrity. ``devShells.default`` shall include ``strictdoc`` for local editing and HTML inspection.
+<<<
+RATIONALE: >>>
+Running StrictDoc inside ``nix flake check`` guarantees that requirements never silently rot with broken links, duplicate UIDs, or invalid grammar as humans and agents update the repository.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-006
+
+[REQUIREMENT]
+UID: REQ-QA-003
+STATUS: Active
+TAGS: governance, strictdoc, agents
+TITLE: Requirements-First Workflow for Future Agents
+STATEMENT: >>>
+Future coding agents modifying ``jean-claude-code`` shall read relevant documents under ``docs/requirements/`` before changing architecture or behavior, keep requirement statements and rationales synchronized with design changes, and annotate source files with StrictDoc traceability markers (``@relation(...)``) as implementation progresses.
+<<<
+RATIONALE: >>>
+Because multiple agents may contribute to this repository over time, linking code back to explicit requirements and rationales prevents accidental reversal of intentional design choices such as explicit-only handoffs, symlink-only ``CLAUDE.md``, or mutable settings merging.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-006
+
+[REQUIREMENT]
+UID: REQ-QA-004
+STATUS: Active
+TAGS: security, privacy, reuse
+TITLE: Repository Privacy Hygiene
+STATEMENT: >>>
+``jean-claude-code`` shall not contain secrets, API keys, personal tokens, private server hostnames, or hard references to private ``nixos-config`` files, ensuring the repository remains safe for reuse in work environments.
+<<<
+RATIONALE: >>>
+Decoupling the module from private host configuration only fulfills its reuse goal if the repository itself stays clean of sensitive or environment-specific data.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-002
+- TYPE: Parent
+  VALUE: CONS-002
+
+[[/SECTION]]

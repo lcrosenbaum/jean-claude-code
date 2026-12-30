@@ -1,0 +1,335 @@
+# @relation(REQ-ARCH-001, scope=file)
+# @relation(REQ-ARCH-002, scope=file)
+# @relation(REQ-ARCH-003, scope=file)
+# @relation(REQ-ARCH-004, scope=file)
+# @relation(REQ-ARCH-005, scope=file)
+{ agent-skills-nix, flakeRoot }:
+{ config, lib, pkgs, ... }:
+let
+  cfg = config.programs.agents;
+
+  mcpServerModule = lib.types.submodule {
+    options = {
+      enabled = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether this MCP server is enabled across active agents.";
+      };
+
+      command = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Executable command for local stdio MCP servers.";
+      };
+
+      args = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Arguments passed to the stdio MCP command.";
+      };
+
+      env = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = { };
+        description = "Environment variables for local stdio MCP servers.";
+      };
+
+      url = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Streamable HTTP endpoint URL for remote MCP servers.";
+      };
+
+      headers = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = { };
+        description = "HTTP headers for remote MCP servers.";
+      };
+    };
+  };
+
+  commandModule = lib.types.submodule {
+    options = {
+      description = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Short description shown in command/skill discovery.";
+      };
+
+      prompt = lib.mkOption {
+        type = lib.types.str;
+        description = "Markdown prompt template executed when the command is invoked.";
+      };
+    };
+  };
+
+  mergeJsonScript = pkgs.writeShellApplication {
+    name = "jcc-merge-json";
+    runtimeInputs = with pkgs; [ jq coreutils ];
+    text = builtins.readFile (flakeRoot + "/scripts/merge-json.sh");
+  };
+
+  agentTabPackage = pkgs.writeShellApplication {
+    name = "agent-tab";
+    runtimeInputs = with pkgs; [ coreutils gnused git ];
+    text = builtins.readFile (flakeRoot + "/scripts/agent-tab.sh");
+  };
+
+  renderMarkdownCommand = name: cmd:
+    let
+      frontmatterLines =
+        (lib.optional (cmd.description != "") "description: ${builtins.toJSON cmd.description}");
+      frontmatter =
+        if frontmatterLines == [ ] then
+          ""
+        else
+          "---\n${lib.concatStringsSep "\n" frontmatterLines}\n---\n\n";
+    in
+    frontmatter + cmd.prompt;
+
+  renderAntigravitySkill = name: cmd:
+    let
+      desc = if cmd.description != "" then cmd.description else "Shared custom command: ${name}";
+    in
+    ''
+      ---
+      name: ${builtins.toJSON name}
+      description: ${builtins.toJSON desc}
+      ---
+
+      ${cmd.prompt}'';
+in
+{
+  imports = [
+    agent-skills-nix.homeManagerModules.default
+    ./instructions.nix
+    ./skills.nix
+    ./claude.nix
+    ./antigravity.nix
+    ./opencode.nix
+    ./terminal.nix
+  ];
+
+  options.programs.agents = {
+    enable = lib.mkEnableOption "unified configuration for Claude Code, Antigravity, and OpenCode2";
+
+    claude = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable Claude Code installation and configuration.";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.nullOr lib.types.package;
+        default = pkgs.claude-code;
+        defaultText = lib.literalExpression "pkgs.claude-code";
+        description = "Claude Code package to install, or null if managed externally.";
+      };
+
+      extraSettings = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+        description = "Extra settings deep-merged into ~/.claude/settings.json.";
+      };
+    };
+
+    antigravity = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable Antigravity installation and configuration.";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.nullOr lib.types.package;
+        default = pkgs.antigravity-cli;
+        defaultText = lib.literalExpression "pkgs.antigravity-cli";
+        description = "Antigravity CLI package to install, or null if managed externally.";
+      };
+
+      extraHooks = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+        description = "Extra named hook entries deep-merged into ~/.gemini/config/hooks.json.";
+      };
+    };
+
+    opencode = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable OpenCode2 installation and configuration.";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.nullOr lib.types.package;
+        default = pkgs.opencode;
+        defaultText = lib.literalExpression "pkgs.opencode";
+        description = "OpenCode package to install, or null if managed externally.";
+      };
+
+      extraSettings = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+        description = "Extra settings deep-merged into ~/.config/opencode/opencode.json.";
+      };
+    };
+
+    instructions = {
+      text = lib.mkOption {
+        type = lib.types.str;
+        default = builtins.readFile (flakeRoot + "/templates/AGENTS.md");
+        defaultText = lib.literalExpression "builtins.readFile ./templates/AGENTS.md";
+        description = "Canonical global AGENTS.md content shared via symlinks across all enabled agents.";
+      };
+
+      extraText = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "Additional consumer-specific instructions appended to the canonical AGENTS.md.";
+      };
+
+      repoLinker = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Install the agents-link-claude helper for keeping repo CLAUDE.md symlinked to AGENTS.md.";
+        };
+
+        enableGitHook = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Configure a global git init.templateDir with post-checkout/post-merge hooks running agents-link-claude --if-exists.";
+        };
+      };
+    };
+
+    skills = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Automatically activate agent-skills-nix for enabled agents.";
+      };
+
+      enableAllBundled = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable all skills bundled under jean-claude-code/skills/.";
+      };
+
+      extraSources = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+        description = "Additional sources merged into programs.agent-skills.sources.";
+      };
+
+      extraEnable = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Additional skill names appended to programs.agent-skills.skills.enable.";
+      };
+
+      antigravityDest = lib.mkOption {
+        type = lib.types.str;
+        default = "$HOME/.gemini/config/skills";
+        description = "Destination path for Antigravity skills synced by agent-skills-nix.";
+      };
+    };
+
+    mcpServers = lib.mkOption {
+      type = lib.types.attrsOf mcpServerModule;
+      default = { };
+      description = "Shared MCP server definitions projected into every enabled agent's native config.";
+    };
+
+    commands = lib.mkOption {
+      type = lib.types.attrsOf commandModule;
+      default = {
+        handoff = {
+          description = "Create or resume an explicit cross-agent handoff note (local or global).";
+          prompt = builtins.readFile (flakeRoot + "/commands/handoff.md");
+        };
+      };
+      description = "Shared custom slash commands deployed to every enabled agent.";
+    };
+
+    terminal = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable terminal tab topic management and live working/waiting status hooks.";
+      };
+
+      workingSymbol = lib.mkOption {
+        type = lib.types.str;
+        default = "⏳";
+        description = "Prefix symbol displayed while an agent is actively working.";
+      };
+
+      waitingSymbol = lib.mkOption {
+        type = lib.types.str;
+        default = "🛑";
+        description = "Prefix symbol displayed while an agent waits for any user input.";
+      };
+
+      shellIntegration = {
+        enableBash = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Add agent-topic and session wrappers to bash when programs.bash is enabled.";
+        };
+
+        enableZsh = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Add agent-topic and session wrappers to zsh when programs.zsh is enabled.";
+        };
+      };
+    };
+
+    _internal = {
+      flakeRoot = lib.mkOption {
+        type = lib.types.path;
+        default = flakeRoot;
+        readOnly = true;
+        internal = true;
+      };
+
+      mergeJsonScript = lib.mkOption {
+        type = lib.types.package;
+        default = mergeJsonScript;
+        readOnly = true;
+        internal = true;
+      };
+
+      agentTabPackage = lib.mkOption {
+        type = lib.types.package;
+        default = agentTabPackage;
+        readOnly = true;
+        internal = true;
+      };
+
+      renderMarkdownCommand = lib.mkOption {
+        type = lib.types.anything;
+        default = renderMarkdownCommand;
+        readOnly = true;
+        internal = true;
+      };
+
+      renderAntigravitySkill = lib.mkOption {
+        type = lib.types.anything;
+        default = renderAntigravitySkill;
+        readOnly = true;
+        internal = true;
+      };
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = lib.mapAttrsToList (name: srv: {
+      assertion = (!srv.enabled) || ((srv.command != null) != (srv.url != null));
+      message = "programs.agents.mcpServers.${name}: specify exactly one of `command` (stdio) or `url` (Streamable HTTP).";
+    }) cfg.mcpServers;
+  };
+}

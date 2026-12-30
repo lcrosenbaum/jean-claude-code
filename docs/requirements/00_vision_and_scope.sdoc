@@ -1,0 +1,146 @@
+[DOCUMENT]
+TITLE: Vision, Goals, and Scope
+UID: JCC-VISION
+VERSION: 0.1.0
+
+[[SECTION]]
+TITLE: Overview
+
+[TEXT]
+STATEMENT: >>>
+``jean-claude-code`` is a standalone Nix flake providing a single unified Home Manager ``agents`` module and bundled skills library. It enables smooth switching and consistent capabilities between Claude Code, Antigravity, and OpenCode2 across personal NixOS-WSL and work macOS (``nix-darwin`` + Home Manager) environments.
+
+These StrictDoc documents are the canonical specification of requirements, constraints, rationales, and traceability for both human maintainers and future coding agents working in this repository.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Stakeholder Goals
+
+[REQUIREMENT]
+UID: GOAL-001
+STATUS: Active
+TAGS: vision, agents
+TITLE: Unified Home Manager Agents Module
+STATEMENT: >>>
+``jean-claude-code`` shall provide a single Home Manager module that activates, configures, and unifies Claude Code, Antigravity, and OpenCode2 so that users can switch smoothly between them with consistent functionality.
+<<<
+RATIONALE: >>>
+Maintaining separate per-agent Home Manager modules causes drift in instructions, skills, MCP servers, commands, and terminal hooks. Bundling all three agents behind a single cohesive module eliminates duplicated configuration and guarantees feature parity.
+<<<
+
+[REQUIREMENT]
+UID: GOAL-002
+STATUS: Active
+TAGS: vision, reuse
+TITLE: Decoupled Reusable Repository
+STATEMENT: >>>
+``jean-claude-code`` shall encapsulate all generic and opinionated agent defaults in its own repository so that private consumer configurations (such as ``nixos-config`` for WSL and a separate work ``nix-darwin`` + Home Manager configuration for macOS) only need to include and optionally override it.
+<<<
+RATIONALE: >>>
+Keeping agent tooling separate from ``nixos-config`` allows the same repository to be reused safely on a work macOS laptop without dragging in private host definitions, personal secrets, or unrelated server configurations.
+<<<
+
+[REQUIREMENT]
+UID: GOAL-003
+STATUS: Active
+TAGS: vision, ssot
+TITLE: Single Source of Truth for Instructions and Extensions
+STATEMENT: >>>
+The agents module shall maintain a single canonical source for global instructions (``AGENTS.md`` with ``CLAUDE.md`` linked rather than copied), declarative skills managed via ``agent-skills-nix``, shared MCP servers, and shared custom commands.
+<<<
+RATIONALE: >>>
+Duplicated files inevitably diverge across agents and repositories. Enforcing symlinks, generated projections, and declarative skill catalogs ensures updates take effect everywhere simultaneously.
+<<<
+
+[REQUIREMENT]
+UID: GOAL-004
+STATUS: Active
+TAGS: vision, terminal
+TITLE: Terminal Tab Session Visibility
+STATEMENT: >>>
+The agents module shall update terminal tab titles on WSL and macOS (Ghostty) to display the active session topic together with live status symbols indicating whether each agent is working (``⏳``) or waiting for user input/chat (``🛑``).
+<<<
+RATIONALE: >>>
+When running multiple concurrent agent sessions across tabs, immediate visual feedback on session topic and idle vs. active state reduces context-switching cost and prevents forgetting sessions that are waiting for a reply.
+<<<
+
+[REQUIREMENT]
+UID: GOAL-005
+STATUS: Active
+TAGS: vision, skills, handoff
+TITLE: Extensible Skills Library and Explicit Handoff
+STATEMENT: >>>
+``jean-claude-code`` shall ship a categorized skills library ready to host future domain skills (such as requirements, planning, and coding skills) as well as an explicit on-demand handoff skill supporting both repository/folder and global handoff targets.
+<<<
+RATIONALE: >>>
+Grouping skills into clear categories supports incremental growth without restructuring consumers. Making handoff strictly explicit avoids cluttering repositories on routine turns while still enabling seamless mid-task agent switching when needed.
+<<<
+
+[REQUIREMENT]
+UID: GOAL-006
+STATUS: Active
+TAGS: vision, verification
+TITLE: Automated Verification and Living Requirements
+STATEMENT: >>>
+``jean-claude-code`` shall provide automated checks via ``nix flake check`` and maintain living StrictDoc requirements with explicit rationales and traceability so both humans and future coding agents can evolve the repository safely.
+<<<
+RATIONALE: >>>
+Agent tooling spans Nix modules, shell scripts, JSON/TypeScript hooks, and Markdown skills. Automated checks catch regressions early, while machine- and human-readable requirements preserve design intent across future sessions and contributors.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Constraints and Scope Boundaries
+
+[REQUIREMENT]
+UID: CONS-001
+STATUS: Active
+TAGS: constraint, scope
+TITLE: Strict Agent Scope
+STATEMENT: >>>
+Only Claude Code, Antigravity, and OpenCode2 shall be supported. Codex and other coding agents are explicitly out of scope and shall not be configured or targeted by this module.
+<<<
+RATIONALE: >>>
+Limiting scope to the three actively used agents keeps the module API, hook adapters, skill targets, and test matrix small and maintainable.
+<<<
+
+[REQUIREMENT]
+UID: CONS-002
+STATUS: Active
+TAGS: constraint, platform, privacy
+TITLE: Cross-Platform and Work-Safe Reuse
+STATEMENT: >>>
+The repository and module shall support both ``x86_64-linux`` (NixOS-WSL) and ``aarch64-darwin`` (macOS via ``nix-darwin`` + Home Manager) and shall remain free of private hostnames, secrets, personal tokens, or dependencies on ``nixos-config``.
+<<<
+RATIONALE: >>>
+The same module must run on a personal WSL workstation and a work-managed macOS machine without leaking private infrastructure details or assuming Linux-only tooling.
+<<<
+
+[REQUIREMENT]
+UID: CONS-003
+STATUS: Active
+TAGS: constraint, packaging
+TITLE: Standard nixpkgs Packaging
+STATEMENT: >>>
+OpenCode2 shall use standard ``pkgs.opencode`` from ``nixpkgs`` by default, and Claude Code and Antigravity shall default to standard ``nixpkgs`` packages where available.
+<<<
+RATIONALE: >>>
+Relying on standard ``nixpkgs`` packages avoids maintaining fragile custom derivations or extra upstream flake inputs unless a genuine gap forces an override.
+<<<
+
+[REQUIREMENT]
+UID: CONS-004
+STATUS: Active
+TAGS: constraint, config
+TITLE: Runtime Mutability Compatibility
+STATEMENT: >>>
+Agent configuration files that agents modify at runtime shall be merged or kept mutable rather than deployed as immutable read-only Nix store symlinks.
+<<<
+RATIONALE: >>>
+Claude Code and OpenCode write runtime state and user-adjusted preferences directly into their JSON configuration files. Read-only symlinks into ``/nix/store`` cause runtime errors and prevent agents from persisting interactive updates.
+<<<
+
+[[/SECTION]]

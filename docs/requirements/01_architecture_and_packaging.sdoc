@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Architecture, Flake Interface, and Packaging
+UID: JCC-ARCH
+VERSION: 0.1.0
+
+[[SECTION]]
+TITLE: Flake and Home Manager Module Architecture
+
+[TEXT]
+STATEMENT: >>>
+This document specifies the Nix flake outputs, Home Manager module interface, per-agent enablement model, cross-platform constraints, and configuration mutability strategy for ``jean-claude-code``.
+<<<
+
+[REQUIREMENT]
+UID: REQ-ARCH-001
+STATUS: Active
+TAGS: architecture, flake
+TITLE: Standalone Nix Flake Exports
+STATEMENT: >>>
+``jean-claude-code`` shall be structured as a standalone Nix flake exporting ``homeManagerModules.default`` (with alias ``homeManagerModules.agents``), a reference to its bundled skills directory, ``checks`` per supported system, and ``devShells.default`` containing ``strictdoc``.
+<<<
+RATIONALE: >>>
+Exporting both ``homeManagerModules.default`` and ``homeManagerModules.agents`` follows Nix ecosystem conventions while staying self-documenting. Exposing the bundled skills path allows external flakes to consume skills independently of the full module, and providing ``strictdoc`` in the dev shell lowers friction for maintaining requirements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-002
+
+[REQUIREMENT]
+UID: REQ-ARCH-002
+STATUS: Active
+TAGS: architecture, home-manager, defaults
+TITLE: Opinionated Defaults and Thin Consumer Integration
+STATEMENT: >>>
+Enabling the Home Manager module in a consumer flake (such as ``nixos-config`` or a separate ``nix-darwin`` configuration) shall succeed with minimal configuration (``enable = true``) using opinionated defaults stored in ``jean-claude-code``, while exposing structured options for consumer overrides.
+<<<
+RATIONALE: >>>
+The module is primarily intended for personal use across two environments. Shipping sensible defaults directly inside ``jean-claude-code`` keeps consumer configs thin and avoids duplicating baseline setup across private and work repositories.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-002
+
+[REQUIREMENT]
+UID: REQ-ARCH-003
+STATUS: Active
+TAGS: architecture, agents, options
+TITLE: Per-Agent Enable Flags and Installation Control
+STATEMENT: >>>
+The module shall expose individual enable flags for Claude Code, Antigravity, and OpenCode2, with all three enabled by default. Each enable flag shall control both package installation and agent-specific configuration deployment, and each agent shall support overriding its ``package`` option (including ``null`` for externally managed binaries). No other agents shall be configured.
+<<<
+RATIONALE: >>>
+Defaulting all three agents to enabled supports smooth switching out of the box. Per-agent flags and nullable package overrides handle edge cases such as a work machine that manages one CLI outside Nix (e.g., via Homebrew) or temporarily disables an agent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: CONS-001
+
+[REQUIREMENT]
+UID: REQ-ARCH-004
+STATUS: Active
+TAGS: architecture, packaging
+TITLE: Standard nixpkgs Packages
+STATEMENT: >>>
+The default package selections shall be ``pkgs.opencode`` for OpenCode2, ``pkgs.claude-code`` for Claude Code, and ``pkgs.antigravity-cli`` for Antigravity, sourced directly from the consumer's ``nixpkgs``.
+<<<
+RATIONALE: >>>
+Using standard ``nixpkgs`` packages reduces maintenance overhead, respects ``useGlobalPkgs`` in Home Manager, and avoids pinning redundant third-party binary flakes unless explicitly needed by a consumer.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: CONS-003
+
+[REQUIREMENT]
+UID: REQ-ARCH-005
+STATUS: Active
+TAGS: architecture, platform, shell
+TITLE: Cross-Platform Home Manager Support
+STATEMENT: >>>
+All module options, file paths, shell integrations, and helper scripts shall operate cleanly on both ``x86_64-linux`` (NixOS-WSL) and ``aarch64-darwin`` (macOS via ``nix-darwin`` + Home Manager), supporting both ``bash`` and ``zsh`` where shell integration is used.
+<<<
+RATIONALE: >>>
+The private workstation runs NixOS-WSL with ``bash``, while work environments typically run macOS with ``nix-darwin`` and ``zsh``. Designing for both platforms and shells from the start prevents Linux- or bash-only assumptions in scripts and paths.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: CONS-002
+
+[REQUIREMENT]
+UID: REQ-ARCH-006
+STATUS: Active
+TAGS: architecture, config, mutability
+TITLE: Merged and Mutable Agent Settings
+STATEMENT: >>>
+For agent configuration files that agents write to at runtime (such as Claude Code ``settings.json`` and OpenCode2 ``opencode.json``), the module shall use a merge/mutable activation strategy rather than immutable Nix store symlinks. Declared module settings shall be authoritatively merged on Home Manager activation while preserving unrelated runtime keys.
+<<<
+RATIONALE: >>>
+Agents persist trust flags, model choices, and UI state into their settings files during interactive sessions. A declarative-merge activation step (e.g., via ``jq`` deep-merge into a writable file with safe backup/atomic replacement) balances reproducibility with runtime compatibility.
+<<<
+COMMENT: >>>
+Prefer keeping strictly static auxiliary artifacts (such as skills, commands, and canonical ``AGENTS.md`` symlinks) declarative and read-only, limiting mutability strictly to files that the agent itself mutates.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: CONS-004
+
+[[/SECTION]]

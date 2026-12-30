@@ -1,0 +1,35 @@
+[project]
+title = "jean-claude-code Requirements"
+
+features = [
+  "TABLE_SCREEN",
+  "TRACEABILITY_SCREEN",
+  "DEEP_TRACEABILITY_SCREEN",
+  "TRACEABILITY_MATRIX_SCREEN",
+  "REQUIREMENT_TO_SOURCE_TRACEABILITY",
+]
+
+include_doc_paths = [
+  "docs/requirements/**",
+]
+
+include_source_paths = [
+  "flake.nix",
+  "modules/**",
+  "scripts/**",
+  "skills/**",
+  "commands/**",
+  "templates/**",
+]
+
+exclude_doc_paths = [
+  "output/**",
+  ".git/**",
+  "result/**",
+]
+
+exclude_source_paths = [
+  "output/**",
+  ".git/**",
+  "result/**",
+]
