@@ -54,10 +54,10 @@ STATUS: Active
 TAGS: skills, agent-skills-nix
 TITLE: Automatic agent-skills-nix Activation
 STATEMENT: >>>
-The agents module shall automatically import and activate ``Kyure-A/agent-skills-nix`` and configure skill deployment targets for whichever agents in ``{claude, antigravity, opencode}`` are enabled. If the upstream built-in Antigravity target path differs from ``~/.gemini/config/skills``, the module shall explicitly override its destination path so Antigravity discovers all enabled skills.
+The agents module shall automatically import and activate ``Kyure-A/agent-skills-nix`` and configure skill deployment targets for whichever agents in ``{claude, antigravity, opencode}`` are enabled. If the upstream built-in Antigravity target path differs from ``~/.gemini/config/skills``, the module shall explicitly override its destination path so Antigravity discovers all enabled skills. Before ``agent-skills-nix`` runs, Home Manager activation shall safely move any pre-existing non-empty unmanaged target skills directory (lacking ``.agent-skills-managed.json``) to a timestamped backup directory so activation succeeds cleanly without data loss.
 <<<
 RATIONALE: >>>
-Consumers should not have to manually wire ``agent-skills-nix`` inputs, targets, and destination overrides in every host configuration. Coupling target activation directly to the module's per-agent enable flags keeps skills synchronized automatically.
+Consumers should not have to manually wire ``agent-skills-nix`` inputs, targets, and destination overrides in every host configuration. Coupling target activation directly to the module's per-agent enable flags keeps skills synchronized automatically, and backing up pre-existing unmanaged directories prevents first-time activation failures while preserving user data.
 <<<
 RELATIONS:
 - TYPE: Parent

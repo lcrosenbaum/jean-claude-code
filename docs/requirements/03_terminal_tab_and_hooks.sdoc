@@ -47,7 +47,7 @@ STATUS: Active
 TAGS: terminal, hooks, parity
 TITLE: Cross-Agent Lifecycle Hook Parity
 STATEMENT: >>>
-Equivalent working and waiting status transitions shall be wired natively for all three supported agents: Claude Code lifecycle hooks (using ``terminalSequence`` and disabling conflicting built-in title overwrites as needed), Antigravity global ``~/.gemini/config/hooks.json`` (``PreInvocation`` to working, ``Stop`` to waiting), and OpenCode2 plugin event listeners (``session.status`` and ``session.idle``).
+Equivalent topic-reminder, working, and waiting lifecycle transitions shall be wired natively for all three supported agents: Claude Code lifecycle hooks (``SessionStart``, ``UserPromptSubmit``, ``PostToolUse``, ``PermissionRequest``, and ``Stop``, with ``CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`` and ``terminalSequence`` JSON fallback when no TTY is writable outside ``tmux``), Antigravity global ``~/.gemini/config/hooks.json`` (``SessionStart``, ``PreInvocation``, and ``Stop``, emitting strict protojson), and OpenCode2 plugin event listeners (``session.status``, ``session.idle``, ``session.updated``, ``permission.asked``, and ``permission.updated``).
 <<<
 RATIONALE: >>>
 Each agent exposes a distinct hook contract and stdout/TTY behavior. Encapsulating the three thin adapters around one shared title-formatting helper keeps behavior identical and minimizes duplicated logic.
