@@ -15,12 +15,12 @@ This document specifies how terminal tab titles reflect each agent session's top
 UID: REQ-TERM-001
 STATUS: Active
 TAGS: terminal, title
-TITLE: Set-Once Tab Topic with On-Demand Renaming
+TITLE: Agent-Summarized Tab Topic with Manual Pinning and Renaming
 STATEMENT: >>>
-Starting an agent session shall initialize the terminal tab topic once (defaulting to a sensible context such as the repository or current directory name, or an explicit launch argument) and preserve that topic throughout the session. The module shall provide a simple command or helper mechanism allowing the user to rename the active session's tab topic at any time.
+Starting an agent session shall initialize the terminal tab topic to a user-pinned topic (``source=manual``) if present, otherwise falling back to the repository or current directory name (``source=default``). After analyzing the user's first request, the agent shall summarize and set a concise 2-4 word tab topic once via ``agent-tab set-topic "<topic>"``, reinforced by canonical global ``AGENTS.md`` instructions, ``SessionStart`` reminders for Claude Code and Antigravity when no topic is already set, and OpenCode2 ``session.updated`` title adoption. Running ``agent-topic "<topic>"`` or ``agent-tab rename "<topic>"`` shall pin ``source=manual`` so automatic updates never overwrite user-chosen names; ``agent-topic --clear`` shall reset the topic.
 <<<
 RATIONALE: >>>
-A topic that constantly changes or gets overwritten by agent internals makes scanning multiple open tabs difficult. Setting the topic once with explicit renaming gives predictable tab identity while staying adaptable when a session's focus shifts.
+Multiple concurrent agent sessions in the same repository look identical when labeled solely by repository name. Letting the agent assign a concise summary after understanding the first prompt makes tabs immediately distinguishable while preserving explicit user pinning via ``agent-topic``.
 <<<
 RELATIONS:
 - TYPE: Parent

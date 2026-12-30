@@ -19,3 +19,8 @@ Global defaults for coding agent sessions (Claude Code, Antigravity, OpenCode2).
 
 - Handoff files are strictly opt-in: only create or update a handoff note when the user explicitly asks for one (for example via the `handoff` skill or `/handoff` command).
 - When switching agents mid-task, follow the user's chosen handoff scope: local (`.agents/HANDOFF.md`) or global (`~/.local/share/agents/handoff.md`).
+
+## Session Tab Topic
+
+- After analyzing the user's first request in a new session, set a concise 2–4 word terminal tab topic once by running `agent-tab set-topic "<short topic>"`.
+- Only set it once per session unless the user asks to rename the tab (`agent-tab set-topic` automatically preserves any topic the user manually pinned with `agent-topic`).

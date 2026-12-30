@@ -71,6 +71,7 @@ read_state_key() {
 write_state() {
   local topic="$1"
   local status="$2"
+  local source="${3:-default}"
   local file
   file="$(state_file_path)" || return 0
   local dir
@@ -81,8 +82,25 @@ write_state() {
   {
     printf 'topic=%s\n' "$topic"
     printf 'status=%s\n' "$status"
+    printf 'source=%s\n' "$source"
   } >"$tmp" 2>/dev/null || return 0
   mv "$tmp" "$file" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+}
+
+resolve_source() {
+  if [ -n "${JCC_TAB_TOPIC:-}" ]; then
+    printf 'manual'
+    return 0
+  fi
+  local file=""
+  local src=""
+  if file="$(state_file_path 2>/dev/null)" && [ -n "$file" ]; then
+    src="$(read_state_key "$file" source 2>/dev/null || true)"
+  fi
+  case "$src" in
+    manual|auto|default) printf '%s' "$src" ;;
+    *) printf 'default' ;;
+  esac
 }
 
 resolve_topic() {
@@ -161,13 +179,27 @@ cmd_init() {
   fi
 
   local topic=""
+  local source="default"
+  local file=""
   if [ -n "$explicit_topic" ]; then
     topic="$explicit_topic"
+    source="manual"
+  elif [ -n "${JCC_TAB_TOPIC:-}" ]; then
+    topic="$(sanitize_text "$JCC_TAB_TOPIC")"
+    source="manual"
   else
-    topic="$(resolve_topic)"
+    if file="$(state_file_path 2>/dev/null)" && [ -n "$file" ]; then
+      topic="$(read_state_key "$file" topic 2>/dev/null || true)"
+      topic="$(sanitize_text "$topic")"
+      source="$(resolve_source)"
+    fi
+    if [ -z "$topic" ]; then
+      topic="$(default_topic)"
+      source="default"
+    fi
   fi
 
-  write_state "$topic" "waiting"
+  write_state "$topic" "waiting" "$source"
   emit_status_title "waiting" "$topic"
 }
 
@@ -184,7 +216,25 @@ cmd_rename() {
   fi
   local status
   status="$(resolve_status)"
-  write_state "$topic" "$status"
+  write_state "$topic" "$status" "manual"
+  emit_status_title "$status" "$topic"
+}
+
+cmd_set_topic() {
+  if [ "$#" -lt 1 ]; then
+    return 0
+  fi
+  if [ "$(resolve_source)" = "manual" ]; then
+    return 0
+  fi
+  local topic
+  topic="$(sanitize_text "$*")"
+  [ -n "$topic" ] || return 0
+  topic="$(sanitize_text "${topic:0:48}")"
+  [ -n "$topic" ] || return 0
+  local status
+  status="$(resolve_status)"
+  write_state "$topic" "$status" "auto"
   emit_status_title "$status" "$topic"
 }
 
@@ -194,9 +244,10 @@ cmd_set_status() {
     working|waiting) ;;
     *) status="waiting" ;;
   esac
-  local topic
+  local topic source
   topic="$(resolve_topic)"
-  write_state "$topic" "$status"
+  source="$(resolve_source)"
+  write_state "$topic" "$status" "$source"
   emit_status_title "$status" "$topic"
 }
 
@@ -225,13 +276,36 @@ json_escape() {
 
 cmd_hook() {
   local agent="${1:-unknown}"
-  local status="${2:-waiting}"
+  local event="${2:-waiting}"
+  # Drain stdin non-destructively so upstream agents do not hit SIGPIPE.
+  cat >/dev/null 2>&1 || true
+
+  if [ "$event" = "session-start" ]; then
+    local src
+    src="$(resolve_source)"
+    if [ "$src" = "manual" ] || [ "$src" = "auto" ]; then
+      printf '{}\n'
+      return 0
+    fi
+    local reminder escaped_reminder
+    reminder='After analyzing the user'\''s first request, set a concise 2-4 word terminal tab topic once by running: agent-tab set-topic "<short topic>" (no-op if the user already pinned a topic).'
+    escaped_reminder="$(json_escape "$reminder")"
+    if [ "$agent" = "antigravity" ]; then
+      printf '{"injectSteps":[{"systemMessage":{"systemMessage":"%s"}}]}\n' "$escaped_reminder"
+      return 0
+    elif [ "$agent" = "claude" ]; then
+      printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$escaped_reminder"
+      return 0
+    fi
+    printf '{}\n'
+    return 0
+  fi
+
+  local status="$event"
   case "$status" in
     working|waiting) ;;
     *) status="waiting" ;;
   esac
-  # Drain stdin non-destructively so upstream agents do not hit SIGPIPE.
-  cat >/dev/null 2>&1 || true
 
   local had_target=0
   if has_writable_target; then
@@ -271,6 +345,9 @@ case "$subcmd" in
   rename)
     cmd_rename "$@"
     ;;
+  set-topic)
+    cmd_set_topic "$@"
+    ;;
   set-status)
     cmd_set_status "$@"
     ;;
@@ -285,11 +362,12 @@ case "$subcmd" in
 Usage: agent-tab <command> [args...]
 
 Commands:
-  init [topic]                      Initialize tab topic once and emit waiting title
-  rename <topic>                    Rename active tab topic, preserving status icon
-  set-status <working|waiting>      Update status symbol for the active tab topic
-  restore                           Restore plain directory tab title and clear state
-  hook <claude|antigravity> <state> Fail-open lifecycle hook adapter (outputs {})
+  init [topic]                                    Initialize tab topic (pinned if given, else repo name)
+  rename <topic>                                  Pin manual tab topic, preserving status icon
+  set-topic <topic>                               Set agent-summarized topic unless manually pinned
+  set-status <working|waiting>                    Update status symbol for the active tab topic
+  restore                                         Restore plain directory tab title and clear state
+  hook <claude|antigravity> <working|waiting|session-start> Fail-open lifecycle hook adapter
 EOF
     ;;
   *)

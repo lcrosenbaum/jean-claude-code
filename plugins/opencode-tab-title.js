@@ -18,6 +18,20 @@ function setTabStatus(state) {
   }
 }
 
+function setTabTopic(rawTitle) {
+  const title = String(rawTitle ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  if (!title || /^new session\b/i.test(title) || /^untitled\b/i.test(title)) {
+    return;
+  }
+  try {
+    execFile(AGENT_TAB_BIN, ["set-topic", title], { timeout: 2000 }, () => {
+      // Fail open: ignore errors (e.g., missing TTY).
+    });
+  } catch {
+    // Fail open.
+  }
+}
+
 function handleSessionStatus(event) {
   const raw =
     event?.status?.type ??
@@ -37,6 +51,16 @@ function registerEvents(on) {
   const unsubs = [];
   unsubs.push(on("session.status", handleSessionStatus));
   unsubs.push(on("session.idle", () => setTabStatus("waiting")));
+  unsubs.push(
+    on("session.updated", (event) => {
+      const title =
+        event?.info?.title ??
+        event?.properties?.info?.title ??
+        event?.title ??
+        "";
+      setTabTopic(title);
+    }),
+  );
   // REQ-TERM-002: permission prompts share the single waiting symbol.
   unsubs.push(on("permission.asked", () => setTabStatus("waiting")));
   unsubs.push(on("permission.updated", () => setTabStatus("waiting")));

@@ -27,6 +27,7 @@ let
       CLAUDE_CODE_DISABLE_TERMINAL_TITLE = "1";
     };
     hooks = {
+      SessionStart = hookEntry "session-start";
       UserPromptSubmit = hookEntry "working";
       PostToolUse = hookEntry "working";
       PermissionRequest = hookEntry "waiting";

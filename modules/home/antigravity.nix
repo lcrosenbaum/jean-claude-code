@@ -11,6 +11,13 @@ let
 
   terminalHooks = lib.optionalAttrs cfg.terminal.enable {
     jcc-tab-title = {
+      SessionStart = [
+        {
+          type = "command";
+          command = "${agentTabBin} hook antigravity session-start";
+          timeout = 5;
+        }
+      ];
       PreInvocation = [
         {
           type = "command";

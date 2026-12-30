@@ -304,6 +304,32 @@
             claude_seq="$(bash ${self}/scripts/agent-tab.sh hook claude working)"
             printf '%s\n' "$claude_seq" | jq -e '.terminalSequence | contains("⏳")' >/dev/null
 
+            # --- Test Option B: set-topic, session-start reminders, and manual pinning ---
+            export JCC_TAB_OUT="$TMP/tab2.out"
+            export JCC_TAB_STATE_FILE="$TMP/tab2.state"
+            unset JCC_TAB_TOPIC || true
+            unset JCC_TAB_TTY || true
+            rm -f "$JCC_TAB_STATE_FILE" "$JCC_TAB_OUT"
+
+            bash ${self}/scripts/agent-tab.sh init
+            agy_start="$(bash ${self}/scripts/agent-tab.sh hook antigravity session-start)"
+            printf '%s\n' "$agy_start" | jq -e '.injectSteps[0].systemMessage.systemMessage | contains("agent-tab set-topic")' >/dev/null
+            claude_start="$(bash ${self}/scripts/agent-tab.sh hook claude session-start)"
+            printf '%s\n' "$claude_start" | jq -e '.hookSpecificOutput.additionalContext | contains("agent-tab set-topic")' >/dev/null
+
+            bash ${self}/scripts/agent-tab.sh set-status working
+            bash ${self}/scripts/agent-tab.sh set-topic "WSL tab hooks"
+            expected_auto=$'\033]0;⏳ WSL tab hooks\007'
+            test "$(cat "$JCC_TAB_OUT")" = "$expected_auto"
+            test "$(bash ${self}/scripts/agent-tab.sh hook antigravity session-start)" = "{}"
+            test "$(bash ${self}/scripts/agent-tab.sh hook claude session-start)" = "{}"
+
+            bash ${self}/scripts/agent-tab.sh rename "manual pin"
+            bash ${self}/scripts/agent-tab.sh set-topic "should not overwrite"
+            expected_manual=$'\033]0;⏳ manual pin\007'
+            test "$(cat "$JCC_TAB_OUT")" = "$expected_manual"
+            test "$(bash ${self}/scripts/agent-tab.sh hook antigravity session-start)" = "{}"
+
             # --- Test agent-wrapper.sh ---
             cat >"$TMP/fake-bin" <<EOF
 #!${pkgs.bash}/bin/bash
