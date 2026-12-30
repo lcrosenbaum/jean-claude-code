@@ -34,10 +34,10 @@ STATUS: Active
 TAGS: architecture, home-manager, defaults
 TITLE: Opinionated Defaults and Thin Consumer Integration
 STATEMENT: >>>
-Enabling the Home Manager module in a consumer flake (such as ``nixos-config`` or a separate ``nix-darwin`` configuration) shall succeed with minimal configuration (``enable = true``) using opinionated defaults stored in ``jean-claude-code``, while exposing structured options for consumer overrides.
+Enabling the Home Manager module in a consumer flake (NixOS or ``nix-darwin`` + Home Manager) shall succeed with minimal configuration (``enable = true``) using opinionated defaults stored in ``jean-claude-code``, while exposing structured options for consumer overrides.
 <<<
 RATIONALE: >>>
-The module is primarily intended for personal use across two environments. Shipping sensible defaults directly inside ``jean-claude-code`` keeps consumer configs thin and avoids duplicating baseline setup across private and work repositories.
+Shipping sensible defaults directly inside ``jean-claude-code`` keeps consumer configs thin and avoids duplicating baseline setup across multiple independent consumer repositories.
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -54,7 +54,7 @@ STATEMENT: >>>
 The module shall expose individual enable flags for Claude Code, Antigravity, and OpenCode2, with all three enabled by default. Each enable flag shall control both package installation and agent-specific configuration deployment, and each agent shall support overriding its ``package`` option (including ``null`` for externally managed binaries). No other agents shall be configured.
 <<<
 RATIONALE: >>>
-Defaulting all three agents to enabled supports smooth switching out of the box. Per-agent flags and nullable package overrides handle edge cases such as a work machine that manages one CLI outside Nix (e.g., via Homebrew) or temporarily disables an agent.
+Defaulting all three agents to enabled supports smooth switching out of the box. Per-agent flags and nullable package overrides handle edge cases such as an environment where one CLI is managed outside Nix (e.g., via Homebrew) or temporarily disabled.
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -86,7 +86,7 @@ STATEMENT: >>>
 All module options, file paths, shell integrations, and helper scripts shall operate cleanly on both ``x86_64-linux`` (NixOS-WSL) and ``aarch64-darwin`` (macOS via ``nix-darwin`` + Home Manager), supporting both ``bash`` and ``zsh`` where shell integration is used.
 <<<
 RATIONALE: >>>
-The private workstation runs NixOS-WSL with ``bash``, while work environments typically run macOS with ``nix-darwin`` and ``zsh``. Designing for both platforms and shells from the start prevents Linux- or bash-only assumptions in scripts and paths.
+Consumer hosts span both Linux/WSL (commonly using ``bash``) and macOS with ``nix-darwin`` (commonly using ``zsh``). Designing for both platforms and shells from the start prevents Linux- or bash-only assumptions in scripts and paths.
 <<<
 RELATIONS:
 - TYPE: Parent

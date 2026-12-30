@@ -2,7 +2,7 @@
 
 ## Repository Purpose
 
-`jean-claude-code` is a standalone Nix flake providing a unified Home Manager `agents` module and bundled skills library for smooth switching between **Claude Code**, **Antigravity**, and **OpenCode2** across personal NixOS-WSL and work macOS (`nix-darwin` + Home Manager) environments.
+`jean-claude-code` is a standalone Nix flake providing a unified Home Manager `agents` module and bundled skills library for smooth switching between **Claude Code**, **Antigravity**, and **OpenCode2** across NixOS-WSL and macOS (`nix-darwin` + Home Manager) environments.
 
 Codex and other coding agents are explicitly out of scope (see `CONS-001`).
 
@@ -29,7 +29,7 @@ The canonical specification lives in `strictdoc.toml` and `docs/requirements/*.s
 2. Add or update the corresponding `STATEMENT`, `RATIONALE`, and `RELATIONS` in `docs/requirements/*.sdoc` in the same change set whenever features, defaults, options, or behavioral invariants change.
 3. Keep `@relation(REQ-..., scope=file)` annotations in source files synchronized with the requirements they implement.
 4. Run `nix flake check` (validates StrictDoc export, `shellcheck`, script unit tests, skill frontmatter, and Home Manager evaluation) before finishing.
-5. Keep `CLAUDE.md` strictly as a relative symlink to `AGENTS.md` (`CLAUDE.md -> AGENTS.md`), and keep this repository free of secrets, personal tokens, private hostnames, and hard references to private `nixos-config`.
+5. Keep `CLAUDE.md` strictly as a relative symlink to `AGENTS.md` (`CLAUDE.md -> AGENTS.md`), and keep this repository free of secrets, personal tokens, host-specific names, and hard references to specific consumer repositories.
 
 ## StrictDoc Conventions
 

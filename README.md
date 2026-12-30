@@ -16,7 +16,7 @@ Codex and other agents are intentionally out of scope.
 
 ## Integration
 
-### Flake Input (`nixos-config` or `nix-darwin`)
+### Flake Input (NixOS or `nix-darwin`)
 
 ```nix
 inputs = {

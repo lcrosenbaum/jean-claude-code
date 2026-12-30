@@ -62,12 +62,12 @@ RELATIONS:
 UID: REQ-QA-004
 STATUS: Active
 TAGS: security, privacy, reuse
-TITLE: Repository Privacy Hygiene
+TITLE: Repository Modularity and Hygiene
 STATEMENT: >>>
-``jean-claude-code`` shall not contain secrets, API keys, personal tokens, private server hostnames, or hard references to private ``nixos-config`` files, ensuring the repository remains safe for reuse in work environments.
+``jean-claude-code`` shall not contain secrets, API keys, personal tokens, host-specific names, or hard references to specific consumer repositories, ensuring the flake remains self-contained and safe to reuse across independent hosts and environments.
 <<<
 RATIONALE: >>>
-Decoupling the module from private host configuration only fulfills its reuse goal if the repository itself stays clean of sensitive or environment-specific data.
+Decoupling the module from any specific host configuration only fulfills its modularity goal if the repository itself stays clean of sensitive or environment-specific data.
 <<<
 RELATIONS:
 - TYPE: Parent

@@ -8,7 +8,7 @@ TITLE: Overview
 
 [TEXT]
 STATEMENT: >>>
-``jean-claude-code`` is a standalone Nix flake providing a single unified Home Manager ``agents`` module and bundled skills library. It enables smooth switching and consistent capabilities between Claude Code, Antigravity, and OpenCode2 across personal NixOS-WSL and work macOS (``nix-darwin`` + Home Manager) environments.
+``jean-claude-code`` is a standalone Nix flake providing a single unified Home Manager ``agents`` module and bundled skills library. It enables smooth switching and consistent capabilities between Claude Code, Antigravity, and OpenCode2 across NixOS-WSL and macOS (``nix-darwin`` + Home Manager) environments.
 
 These StrictDoc documents are the canonical specification of requirements, constraints, rationales, and traceability for both human maintainers and future coding agents working in this repository.
 <<<
@@ -36,10 +36,10 @@ STATUS: Active
 TAGS: vision, reuse
 TITLE: Decoupled Reusable Repository
 STATEMENT: >>>
-``jean-claude-code`` shall encapsulate all generic and opinionated agent defaults in its own repository so that private consumer configurations (such as ``nixos-config`` for WSL and a separate work ``nix-darwin`` + Home Manager configuration for macOS) only need to include and optionally override it.
+``jean-claude-code`` shall encapsulate all generic and opinionated agent defaults in its own repository so that independent consumer configurations (such as NixOS/WSL flakes and standalone or ``nix-darwin`` + Home Manager flakes) only need to include and optionally override it.
 <<<
 RATIONALE: >>>
-Keeping agent tooling separate from ``nixos-config`` allows the same repository to be reused safely on a work macOS laptop without dragging in private host definitions, personal secrets, or unrelated server configurations.
+Keeping agent tooling modular and decoupled from any host repository allows the same flake to be reused cleanly across multiple independent hosts and environments without dragging in host-specific definitions, secrets, or unrelated service configurations.
 <<<
 
 [REQUIREMENT]
@@ -111,12 +111,12 @@ Limiting scope to the three actively used agents keeps the module API, hook adap
 UID: CONS-002
 STATUS: Active
 TAGS: constraint, platform, privacy
-TITLE: Cross-Platform and Work-Safe Reuse
+TITLE: Cross-Platform and Portable Reuse
 STATEMENT: >>>
-The repository and module shall support both ``x86_64-linux`` (NixOS-WSL) and ``aarch64-darwin`` (macOS via ``nix-darwin`` + Home Manager) and shall remain free of private hostnames, secrets, personal tokens, or dependencies on ``nixos-config``.
+The repository and module shall support both ``x86_64-linux`` (NixOS-WSL) and ``aarch64-darwin`` (macOS via ``nix-darwin`` + Home Manager) and shall remain host-agnostic and free of host-specific names, secrets, personal tokens, or dependencies on any external consumer flake.
 <<<
 RATIONALE: >>>
-The same module must run on a personal WSL workstation and a work-managed macOS machine without leaking private infrastructure details or assuming Linux-only tooling.
+A modular flake must run cleanly across Linux/WSL and macOS hosts without leaking host-specific infrastructure details or assuming Linux-only tooling.
 <<<
 
 [REQUIREMENT]
