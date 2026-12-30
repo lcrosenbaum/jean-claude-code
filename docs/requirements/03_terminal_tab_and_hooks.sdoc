@@ -53,7 +53,7 @@ RATIONALE: >>>
 Each agent exposes a distinct hook contract and stdout/TTY behavior. Encapsulating the three thin adapters around one shared title-formatting helper keeps behavior identical and minimizes duplicated logic.
 <<<
 COMMENT: >>>
-In Antigravity, ``hooks.json`` stdout is parsed strictly with protojson, so hook scripts must emit valid JSON (e.g., ``{}``) on stdout and never leak escape sequences into stdout.
+In Antigravity, ``hooks.json`` stdout is parsed strictly with protojson, so hook scripts must emit valid JSON (e.g., ``{}``) on stdout and never leak escape sequences into stdout. Platform limitation: Antigravity ``hooks.json`` currently exposes only ``SessionStart``, ``PreToolUse``, ``PostToolUse``, ``PreInvocation``, ``PostInvocation``, and ``Stop`` (no dedicated mid-turn ``PermissionRequest`` or user-input event). While Antigravity pauses mid-turn for approval or input, the tab stays on ``⏳`` until ``Stop`` fires; ``PreToolUse`` is intentionally not used to fake a waiting state because it fires for auto-approved tools and would flicker ``🛑``.
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -67,10 +67,10 @@ STATUS: Active
 TAGS: terminal, wsl, ghostty
 TITLE: Cross-Terminal Compatibility for WSL and macOS Ghostty
 STATEMENT: >>>
-Tab title updates shall use standard OSC escape sequences compatible with Windows Terminal (WSL) and Ghostty (macOS), avoid fighting with shell prompt title hooks or built-in agent title updates (including stripping embedded OSC 0/2 sequences from default NixOS ``/etc/bashrc`` ``PS1`` prompts when shell integration is active), and restore the normal shell tab title cleanly when the agent process exits.
+Tab title updates shall use standard OSC escape sequences compatible with Windows Terminal (WSL) and Ghostty (macOS), avoid fighting with shell prompt title hooks or built-in agent title updates (including stripping embedded OSC 0/2 sequences from default NixOS ``/etc/bashrc`` ``PS1`` prompts when shell integration is active), and restore the normal shell tab title cleanly when the agent process exits. At an idle shell prompt (after exiting an agent or after pinning a topic with ``agent-topic``), the tab shall display plain ``<topic>`` (if pinned) or the directory name without any agent status symbol (``🛑``/``⏳``); status symbols shall appear only while an agent session is active.
 <<<
 RATIONALE: >>>
-Both Windows Terminal and Ghostty honor OSC 0/2 title updates, but conflicting writers (such as NixOS ``/etc/bashrc`` ``PS1`` escapes, shell ``PROMPT_COMMAND``/``precmd`` hooks, or agent auto-titles) cause flickering or clobbered status prefixes. Restoring the title on exit keeps the tab accurate once back at the shell prompt.
+Both Windows Terminal and Ghostty honor OSC 0/2 title updates, but conflicting writers (such as NixOS ``/etc/bashrc`` ``PS1`` escapes, shell ``PROMPT_COMMAND``/``precmd`` hooks, or agent auto-titles) cause flickering or clobbered status prefixes. Showing plain titles at idle shell prompts avoids misleading waiting indicators when no agent is running.
 <<<
 RELATIONS:
 - TYPE: Parent

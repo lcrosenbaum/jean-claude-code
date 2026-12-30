@@ -96,12 +96,12 @@ RELATIONS:
 UID: REQ-ARCH-006
 STATUS: Active
 TAGS: architecture, config, mutability
-TITLE: Merged and Mutable Agent Settings
+TITLE: Merged and Mutable Agent Settings with Managed-Key Pruning
 STATEMENT: >>>
-For agent configuration files that agents write to at runtime (such as Claude Code ``settings.json`` and OpenCode2 ``opencode.json``), the module shall use a merge/mutable activation strategy rather than immutable Nix store symlinks. Declared module settings shall be authoritatively merged on Home Manager activation while preserving unrelated runtime keys.
+For agent configuration files that agents write to at runtime (such as Claude Code ``settings.json`` and OpenCode2 ``opencode.json``), the module shall use a merge/mutable activation strategy rather than immutable Nix store symlinks. Declared module settings shall be authoritatively merged on Home Manager activation while preserving unrelated runtime keys. Activation shall track keys managed by ``jean-claude-code`` in a state manifest so that removed or disabled settings, hooks, and MCP servers are pruned cleanly (including empty parent objects) on subsequent activations.
 <<<
 RATIONALE: >>>
-Agents persist trust flags, model choices, and UI state into their settings files during interactive sessions. A declarative-merge activation step (e.g., via ``jq`` deep-merge into a writable file with safe backup/atomic replacement) balances reproducibility with runtime compatibility.
+Agents persist trust flags, model choices, and UI state into their settings files during interactive sessions. A manifest-tracked declarative merge into a writable file (with safe backup and atomic replacement) balances reproducibility with runtime compatibility while preventing stale removed entries from lingering permanently.
 <<<
 COMMENT: >>>
 Prefer keeping strictly static auxiliary artifacts (such as skills, commands, and canonical ``AGENTS.md`` symlinks) declarative and read-only, limiting mutability strictly to files that the agent itself mutates.

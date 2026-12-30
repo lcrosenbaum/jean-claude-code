@@ -67,7 +67,7 @@
                   self.homeManagerModules.default
                   {
                     home.username = "testuser";
-                    home.homeDirectory = "/home/testuser";
+                    home.homeDirectory = if pkgs.stdenv.hostPlatform.isDarwin then "/Users/testuser" else "/home/testuser";
                     home.stateVersion = "25.05";
                     programs.bash.enable = true;
                     programs.tmux.enable = true;
@@ -84,13 +84,31 @@
               claude.package = pkgs.emptyDirectory;
               antigravity.package = pkgs.emptyDirectory;
               opencode.package = pkgs.emptyDirectory;
+              commands = {
+                handoff = {
+                  description = "Create or resume an explicit cross-agent handoff note (local or global).";
+                  prompt = builtins.readFile ./commands/handoff.md;
+                };
+                review = {
+                  description = "Review changes";
+                  prompt = "Review current changes.";
+                };
+              };
               mcpServers.example = {
                 command = "echo";
                 args = [ "hello" ];
                 env.EXAMPLE = "1";
+                envFiles = [ "/run/secrets/example.env" ];
+                secretEnv.API_KEY = "/run/secrets/api-key";
               };
               mcpServers.remote = {
                 url = "https://example.invalid/mcp";
+                headers."X-Custom" = "val";
+                headersFile = "/run/secrets/extra-headers.json";
+                secretHeaders.Authorization = {
+                  file = "/run/secrets/mcp-token";
+                  prefix = "Bearer ";
+                };
               };
             };
           };
@@ -102,6 +120,28 @@
               claude.package = pkgs.emptyDirectory;
               antigravity.enable = false;
               opencode.enable = false;
+            };
+          };
+
+          externalNoTerminal = mkHmEval "external-no-terminal" {
+            programs.agents = {
+              enable = true;
+              claude.enable = true;
+              claude.package = null;
+              antigravity.enable = false;
+              opencode.enable = false;
+              terminal.enable = false;
+            };
+          };
+
+          zshEnabled = mkHmEval "zsh-enabled" {
+            programs.bash.enable = lib.mkForce false;
+            programs.zsh.enable = true;
+            programs.agents = {
+              enable = true;
+              claude.package = null;
+              antigravity.package = pkgs.emptyDirectory;
+              opencode.package = pkgs.emptyDirectory;
             };
           };
 
@@ -136,22 +176,40 @@
               "bundled handoff skill must be enabled")
             (assertTrue (allEnabledCfg.home.file ? ".claude/commands/handoff.md")
               "claude handoff command must be deployed")
-            (assertTrue (allEnabledCfg.home.file ? ".gemini/config/plugins/jcc-commands/skills/handoff/SKILL.md")
-              "antigravity handoff command plugin skill must be deployed")
+            (assertTrue (allEnabledCfg.home.file ? ".claude/commands/review.md")
+              "claude review command must be deployed")
+            (assertTrue (!(allEnabledCfg.home.file ? ".gemini/config/plugins/jcc-commands/skills/handoff/SKILL.md"))
+              "antigravity must not duplicate enabled handoff skill into plugin commands")
+            (assertTrue (allEnabledCfg.home.file ? ".gemini/config/plugins/jcc-commands/skills/review/SKILL.md")
+              "antigravity non-skill review command plugin skill must be deployed")
             (assertTrue (allEnabledCfg.home.file ? ".config/opencode/commands/handoff.md")
               "opencode handoff command must be deployed")
+            (assertTrue (allEnabledCfg.home.file ? ".config/opencode/commands/review.md")
+              "opencode review command must be deployed")
             (assertTrue (allEnabledCfg.home.file ? ".config/opencode/plugins/jcc-tab-title.js")
               "opencode tab-title plugin must be deployed")
             (assertTrue (allEnabledCfg.home.activation ? jccClaudeSettings)
               "jccClaudeSettings activation script must be registered")
             (assertTrue (allEnabledCfg.home.activation ? jccClaudeMcp)
               "jccClaudeMcp activation script must be registered")
+            (assertTrue (lib.hasInfix "--manifest" allEnabledCfg.home.activation.jccClaudeMcp.data)
+              "jccClaudeMcp must pass --manifest")
+            (assertTrue (lib.hasInfix "--secrets-spec" allEnabledCfg.home.activation.jccClaudeMcp.data)
+              "jccClaudeMcp must pass --secrets-spec")
             (assertTrue (allEnabledCfg.home.activation ? jccAntigravityHooks)
               "jccAntigravityHooks activation script must be registered")
             (assertTrue (allEnabledCfg.home.activation ? jccAntigravityMcp)
               "jccAntigravityMcp activation script must be registered")
+            (assertTrue (lib.hasInfix "--manifest" allEnabledCfg.home.activation.jccAntigravityMcp.data)
+              "jccAntigravityMcp must pass --manifest")
+            (assertTrue (lib.hasInfix "--secrets-spec" allEnabledCfg.home.activation.jccAntigravityMcp.data)
+              "jccAntigravityMcp must pass --secrets-spec")
             (assertTrue (allEnabledCfg.home.activation ? jccOpencodeSettings)
               "jccOpencodeSettings activation script must be registered")
+            (assertTrue (lib.hasInfix "--manifest" allEnabledCfg.home.activation.jccOpencodeSettings.data)
+              "jccOpencodeSettings must pass --manifest")
+            (assertTrue (lib.hasInfix "--secrets-spec" allEnabledCfg.home.activation.jccOpencodeSettings.data)
+              "jccOpencodeSettings must pass --secrets-spec")
             (assertTrue (allEnabledCfg.home.file.".claude/CLAUDE.md".enable)
               "claude CLAUDE.md must be enabled")
             (assertTrue allEnabledCfg.programs.agents.autoMode
@@ -187,6 +245,30 @@
               "agent-skills antigravity target must be disabled")
             (assertTrue (!selectiveCfg.programs.agent-skills.targets.opencode.enable)
               "agent-skills opencode target must be disabled")
+            (assertTrue (lib.hasInfix "jcc-agent-wrap" externalNoTerminal.config.programs.bash.initExtra)
+              "external package=null wrapper must still be defined when terminal.enable = false")
+            (assertTrue (lib.hasInfix "--auto-mode 1 --tab-enable 0" externalNoTerminal.config.programs.bash.initExtra)
+              "external wrapper must pass --tab-enable 0 when terminal.enable = false")
+            (assertTrue (!(lib.hasInfix "_jcc_prompt_title" externalNoTerminal.config.programs.bash.initExtra))
+              "prompt title helper must not be added when terminal.enable = false")
+          ];
+
+          zshCfg = zshEnabled.config;
+          zshOk = builtins.all (x: x) [
+            (assertTrue (lib.hasInfix "add-zsh-hook precmd _jcc_prompt_title" zshCfg.programs.zsh.initContent)
+              "zsh initContent must register _jcc_prompt_title precmd hook")
+            (assertTrue (lib.hasInfix "agent-topic()" zshCfg.programs.zsh.initContent)
+              "zsh initContent must define agent-topic()")
+            (assertTrue (lib.hasInfix "jcc-agent-wrap" zshCfg.programs.zsh.initContent)
+              "zsh initContent must define external wrapper for claude.package = null")
+          ];
+
+          secretPattern = lib.concatStringsSep "|" [
+            ("-----BEGIN " + "[A-Z ]*PRIVATE KEY-----")
+            ("gh" + "p_[A-Za-z0-9]{20,}")
+            ("github_" + "pat_[A-Za-z0-9_]{20,}")
+            ("sk-" + "ant-[A-Za-z0-9_-]{20,}")
+            ("AIza" + "Sy[A-Za-z0-9_-]{20,}")
           ];
         in
         {
@@ -237,6 +319,81 @@
             bash ${self}/scripts/merge-json.sh "$TMP/bad.json" "$TMP/overlay.json" 0644
             test "$(jq -r '.added' "$TMP/bad.json")" = "yes"
             ls "$TMP"/bad.json.bak.* >/dev/null
+
+            # Manifest-tracked pruning (REQ-ARCH-006)
+            echo '{"manual": {"keep": 1}, "mcpServers": {"userSrv": {"command": "usr"}}}' > "$TMP/prune.json"
+            echo '{"mcpServers": {"a": {"command": "cmd-a"}, "b": {"command": "cmd-b"}}}' > "$TMP/prune-ov1.json"
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/prune.manifest" "$TMP/prune.json" "$TMP/prune-ov1.json" 0644
+            test "$(jq -r '.mcpServers.a.command' "$TMP/prune.json")" = "cmd-a"
+            test "$(jq -r '.mcpServers.b.command' "$TMP/prune.json")" = "cmd-b"
+            test "$(jq -r '.mcpServers.userSrv.command' "$TMP/prune.json")" = "usr"
+            # Remove server b; keep a and userSrv
+            echo '{"mcpServers": {"a": {"command": "cmd-a"}}}' > "$TMP/prune-ov2.json"
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/prune.manifest" "$TMP/prune.json" "$TMP/prune-ov2.json" 0644
+            test "$(jq -r '.mcpServers.a.command' "$TMP/prune.json")" = "cmd-a"
+            test "$(jq -r '.mcpServers | has("b")' "$TMP/prune.json")" = "false"
+            test "$(jq -r '.mcpServers.userSrv.command' "$TMP/prune.json")" = "usr"
+            # Empty overlay removes server a while preserving manual and userSrv
+            echo '{}' > "$TMP/prune-empty.json"
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/prune.manifest" "$TMP/prune.json" "$TMP/prune-empty.json" 0644
+            test "$(jq -r '.mcpServers | has("a")' "$TMP/prune.json")" = "false"
+            test "$(jq -r '.mcpServers.userSrv.command' "$TMP/prune.json")" = "usr"
+            test "$(jq -r '.manual.keep' "$TMP/prune.json")" = "1"
+            # Empty parent object pruned when no sibling remains
+            echo '{}' > "$TMP/prune-parent.json"
+            echo '{"only": {"nested": {"x": 1}}}' > "$TMP/prune-parent-ov.json"
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/parent.manifest" "$TMP/prune-parent.json" "$TMP/prune-parent-ov.json" 0644
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/parent.manifest" "$TMP/prune-parent.json" "$TMP/prune-empty.json" 0644
+            test "$(jq -r 'has("only")' "$TMP/prune-parent.json")" = "false"
+
+            # Runtime secret resolution (REQ-EXT-007)
+            cat >"$TMP/test.env" <<'ENVEOF'
+# comment line
+export FOO="super-secret-foo"
+BAR='super-secret-bar'
+ENVEOF
+            echo '{"X-Json": "super-secret-json"}' > "$TMP/headers.json"
+            printf 'super-secret-tok\n' > "$TMP/tok.secret"
+            cat >"$TMP/secrets-spec.json" <<SPECEOF
+{
+  "entries": [
+    {
+      "targetPath": ["mcpServers", "local", "env"],
+      "envFiles": ["$TMP/test.env"],
+      "jsonFiles": [],
+      "secretMap": [
+        { "key": "API_KEY", "file": "$TMP/tok.secret", "prefix": "" }
+      ]
+    },
+    {
+      "targetPath": ["mcpServers", "remote", "headers"],
+      "envFiles": [],
+      "jsonFiles": ["$TMP/headers.json"],
+      "secretMap": [
+        { "key": "Authorization", "file": "$TMP/tok.secret", "prefix": "Bearer " }
+      ]
+    }
+  ]
+}
+SPECEOF
+            echo '{"mcpServers": {"local": {"command": "echo"}, "remote": {"url": "https://example.invalid/mcp"}}}' > "$TMP/sec-ov.json"
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/sec.manifest" --secrets-spec "$TMP/secrets-spec.json" "$TMP/sec-out.json" "$TMP/sec-ov.json" 0644
+            test "$(jq -r '.mcpServers.local.env.FOO' "$TMP/sec-out.json")" = "super-secret-foo"
+            test "$(jq -r '.mcpServers.local.env.BAR' "$TMP/sec-out.json")" = "super-secret-bar"
+            test "$(jq -r '.mcpServers.local.env.API_KEY' "$TMP/sec-out.json")" = "super-secret-tok"
+            test "$(jq -r '.mcpServers.remote.headers["X-Json"]' "$TMP/sec-out.json")" = "super-secret-json"
+            test "$(jq -r '.mcpServers.remote.headers.Authorization' "$TMP/sec-out.json")" = "Bearer super-secret-tok"
+            # Target file forced to 0600 when secrets resolved
+            test "$(stat -c '%a' "$TMP/sec-out.json")" = "600"
+            # Manifest stores only key paths, never secret values
+            if grep -q 'super-secret' "$TMP/state/sec.manifest"; then
+              echo "ERROR: secret value leaked into manifest" >&2
+              exit 1
+            fi
+            # Removing secrets spec prunes secret keys on next run
+            bash ${self}/scripts/merge-json.sh --manifest "$TMP/state/sec.manifest" "$TMP/sec-out.json" "$TMP/sec-ov.json" 0644
+            test "$(jq -r '.mcpServers.local | has("env")' "$TMP/sec-out.json")" = "false"
+            test "$(jq -r '.mcpServers.remote | has("headers")' "$TMP/sec-out.json")" = "false"
 
             # --- Test agents-link-claude.sh ---
             mkdir -p "$TMP/repo"
@@ -355,6 +512,22 @@ EOF
             test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- mcp list)" = "mcp list"
             test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --auto)" = "--auto"
 
+            # Plain title and restore preserve pinned topic without status symbol (GAP 2.3)
+            unset TMUX || true
+            bash ${self}/scripts/agent-tab.sh plain "pinned topic"
+            expected_plain=$'\033]0;pinned topic\007'
+            test "$(cat "$JCC_TAB_OUT")" = "$expected_plain"
+            export JCC_TAB_TOPIC="pinned topic"
+            bash ${self}/scripts/agent-tab.sh restore
+            test "$(cat "$JCC_TAB_OUT")" = "$expected_plain"
+            unset JCC_TAB_TOPIC || true
+
+            # Leading-flag subcommand detection (GAP 2.4)
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --debug doctor)" = "--debug doctor"
+            test "$(bash ${self}/scripts/agent-wrapper.sh antigravity "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --log-file /tmp/agy.log login)" = "--log-file /tmp/agy.log login"
+            test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --log-level debug mcp list)" = "--log-level debug mcp list"
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --model sonnet "fix bug")" = "--permission-mode auto --model sonnet fix bug"
+
             # auto-mode 0 disables injection
             test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 0 --tab-enable 0 -- --model sonnet)" = "--model sonnet"
 
@@ -390,7 +563,14 @@ EOF
 
           hm-eval-all-enabled =
             assert assertTrue allEnabledOk "hm-eval-all-enabled failed";
-            pkgs.runCommand "jcc-check-hm-eval-all-enabled" { } ''
+            pkgs.runCommand "jcc-check-hm-eval-all-enabled" {
+              nativeBuildInputs = [ pkgs.jq pkgs.gnugrep ];
+            } ''
+              # Verify Antigravity MCP overlay projects remote headers (GAP 1.1).
+              agy_cmd=${lib.escapeShellArg allEnabledCfg.home.activation.jccAntigravityMcp.data}
+              agy_overlay="$(printf '%s\n' "$agy_cmd" | grep -oE '/nix/store/[^" ]+-jcc-antigravity-mcp\.json' | head -n 1)"
+              test -n "$agy_overlay"
+              jq -e '.mcpServers.remote.headers["X-Custom"] == "val"' "$agy_overlay" >/dev/null
               echo "ok" > "$out"
             '';
 
@@ -399,6 +579,133 @@ EOF
             pkgs.runCommand "jcc-check-hm-eval-selective" { } ''
               echo "ok" > "$out"
             '';
+
+          hm-eval-zsh =
+            assert assertTrue zshOk "hm-eval-zsh failed";
+            pkgs.runCommand "jcc-check-hm-eval-zsh" {
+              nativeBuildInputs = with pkgs; [ zsh bash ];
+            } ''
+              set -euo pipefail
+              cat >"$TMPDIR/init.zsh" <<'ZSHEOF'
+${zshCfg.programs.zsh.initContent}
+ZSHEOF
+              zsh -n "$TMPDIR/init.zsh"
+              cat >"$TMPDIR/init.bash" <<'BASHEOF'
+${allEnabledCfg.programs.bash.initExtra}
+BASHEOF
+              bash -n "$TMPDIR/init.bash"
+              echo "ok" > "$out"
+            '';
+
+          opencode-plugin = pkgs.runCommand "jcc-check-opencode-plugin" {
+            nativeBuildInputs = with pkgs; [ nodejs bash coreutils gnused ];
+          } ''
+            set -euo pipefail
+            export TMP="$TMPDIR/opencode-test"
+            mkdir -p "$TMP"
+            touch "$TMP/calls.log"
+
+            cat >"$TMP/fake-agent-tab" <<EOF
+#!${pkgs.bash}/bin/bash
+printf '%s\n' "\$*" >> "$TMP/calls.log"
+EOF
+            chmod +x "$TMP/fake-agent-tab"
+
+            sed "s|@AGENT_TAB_BIN@|$TMP/fake-agent-tab|g" ${self}/plugins/opencode-tab-title.js > "$TMP/plugin.mjs"
+            node --check "$TMP/plugin.mjs"
+
+            cat >"$TMP/test.mjs" <<'TESTEOF'
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import plugin from "./plugin.mjs";
+
+assert.equal(plugin.id, "jcc-tab-title");
+assert.equal(typeof plugin.setup, "function");
+
+// Fail open when ctx.data is missing.
+assert.equal(plugin.setup({}), undefined);
+
+const handlers = new Map();
+let unsubCount = 0;
+const mockCtx = {
+  data: {
+    on(eventName, handler) {
+      handlers.set(eventName, handler);
+      return () => {
+        unsubCount += 1;
+        handlers.delete(eventName);
+      };
+    },
+  },
+};
+
+const cleanup = plugin.setup(mockCtx);
+assert.equal(typeof cleanup, "function");
+
+handlers.get("session.status")({ status: { type: "busy" } });
+handlers.get("session.status")({ status: { type: "idle" } });
+handlers.get("session.idle")({});
+handlers.get("permission.asked")({});
+handlers.get("permission.updated")({});
+handlers.get("session.updated")({ info: { title: "New session - 123" } });
+handlers.get("session.updated")({ info: { title: "Untitled" } });
+handlers.get("session.updated")({ info: { title: "MCP secrets fix" } });
+
+const logFile = process.env.TMP + "/calls.log";
+const expected = [
+  "set-status working",
+  "set-status waiting",
+  "set-status waiting",
+  "set-status waiting",
+  "set-status waiting",
+  "set-topic MCP secrets fix",
+];
+
+const deadline = Date.now() + 2000;
+let lines = [];
+while (Date.now() < deadline) {
+  lines = fs.readFileSync(logFile, "utf8").split("\n").filter(Boolean);
+  if (lines.length >= expected.length) break;
+  await new Promise((r) => setTimeout(r, 25));
+}
+
+assert.deepEqual(lines.sort(), [...expected].sort());
+const beforeCleanup = handlers.size;
+assert.ok(beforeCleanup > 0);
+cleanup();
+assert.equal(unsubCount, beforeCleanup);
+assert.equal(handlers.size, 0);
+TESTEOF
+
+            cd "$TMP"
+            node "$TMP/test.mjs"
+            echo "ok" > "$out"
+          '';
+
+          hygiene = pkgs.runCommand "jcc-check-hygiene" {
+            nativeBuildInputs = with pkgs; [ coreutils gnugrep findutils ];
+          } ''
+            set -euo pipefail
+            test -L "${self}/CLAUDE.md" || {
+              echo "ERROR: CLAUDE.md must be a symlink" >&2
+              exit 1
+            }
+            test "$(readlink "${self}/CLAUDE.md")" = "AGENTS.md" || {
+              echo "ERROR: CLAUDE.md must be a relative symlink to AGENTS.md" >&2
+              exit 1
+            }
+            pattern=${lib.escapeShellArg secretPattern}
+            rc=0
+            grep -rnE --exclude=flake.lock -e "$pattern" ${self} || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "ERROR: potential secret pattern detected" >&2
+              exit 1
+            elif [ "$rc" -ne 1 ]; then
+              echo "ERROR: hygiene grep failed with exit code $rc" >&2
+              exit "$rc"
+            fi
+            echo "ok" > "$out"
+          '';
         }
       );
     };

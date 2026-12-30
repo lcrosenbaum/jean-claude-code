@@ -251,12 +251,28 @@ cmd_set_status() {
   emit_status_title "$status" "$topic"
 }
 
+cmd_plain() {
+  local title=""
+  if [ "$#" -gt 0 ]; then
+    title="$(sanitize_text "$*")"
+  fi
+  [ -n "$title" ] || return 0
+  emit_title "$title"
+}
+
 cmd_restore() {
   local file=""
   if file="$(state_file_path 2>/dev/null)" && [ -n "$file" ]; then
     rm -f "$file" 2>/dev/null || true
   fi
-  emit_title "$(sanitize_text "$(basename "$PWD")")"
+  local title=""
+  if [ -n "${JCC_TAB_TOPIC:-}" ]; then
+    title="$(sanitize_text "$JCC_TAB_TOPIC")"
+  fi
+  if [ -z "$title" ]; then
+    title="$(sanitize_text "$(basename "$PWD")")"
+  fi
+  emit_title "$title"
 }
 
 has_writable_target() {
@@ -351,6 +367,9 @@ case "$subcmd" in
   set-status)
     cmd_set_status "$@"
     ;;
+  plain)
+    cmd_plain "$@"
+    ;;
   restore)
     cmd_restore
     ;;
@@ -366,7 +385,8 @@ Commands:
   rename <topic>                                  Pin manual tab topic, preserving status icon
   set-topic <topic>                               Set agent-summarized topic unless manually pinned
   set-status <working|waiting>                    Update status symbol for the active tab topic
-  restore                                         Restore plain directory tab title and clear state
+  plain <title>                                   Emit a plain tab title with no status symbol
+  restore                                         Restore plain pinned topic or directory title and clear state
   hook <claude|antigravity> <working|waiting|session-start> Fail-open lifecycle hook adapter
 EOF
     ;;

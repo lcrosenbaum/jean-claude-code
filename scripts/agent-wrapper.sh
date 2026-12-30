@@ -118,7 +118,61 @@ for arg in "$@"; do
   esac
 done
 
-if is_subcommand "${1:-}" || [ "$has_help_or_version" -eq 1 ]; then
+is_value_flag() {
+  local flag="$1"
+  case "$agent" in
+    antigravity)
+      case "$flag" in
+        --add-dir|--agent|--conversation|-r|--resume|--effort|--input-format|--json-schema|--log-file|--mode|--model|--output-format|--print-timeout|--project|--settings|-i|--prompt-interactive|-p|--print|--prompt)
+          return 0
+          ;;
+      esac
+      ;;
+    claude)
+      case "$flag" in
+        --add-dir|--agent|--agents|--allowedTools|--allowed-tools|--append-system-prompt|--autocompact|--debug-file|--disallowedTools|--disallowed-tools|--fallback-model|--file|--model|-n|--name|--permission-mode|--permission-prompts|--plugin-dir|--resume|-r|--session-id|--settings|--system-prompt|--system-prompt-file|--tools|-p|--print)
+          return 0
+          ;;
+      esac
+      ;;
+    opencode)
+      case "$flag" in
+        --server|--session|-s|--prompt|-p|--completions|--log-level)
+          return 0
+          ;;
+      esac
+      ;;
+  esac
+  return 1
+}
+
+find_first_positional() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --)
+        return 1
+        ;;
+      -*)
+        if [[ "$1" != *=* ]] && is_value_flag "$1"; then
+          shift
+          if [ "$#" -gt 0 ]; then
+            shift
+          fi
+        else
+          shift
+        fi
+        ;;
+      *)
+        printf '%s' "$1"
+        return 0
+        ;;
+    esac
+  done
+  return 1
+}
+
+first_pos="$(find_first_positional "$@" || true)"
+if is_subcommand "$first_pos" || [ "$has_help_or_version" -eq 1 ]; then
   exec "$real_bin" "$@"
 fi
 

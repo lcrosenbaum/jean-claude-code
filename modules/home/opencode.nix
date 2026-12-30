@@ -32,6 +32,16 @@ let
   settingsOverlay = lib.recursiveUpdate baseSettings cfg.opencode.extraSettings;
   settingsOverlayFile = pkgs.writeText "jcc-opencode-settings.json" (builtins.toJSON settingsOverlay);
 
+  mcpSecretsSpec = cfg._internal.mkMcpSecretsSpec {
+    rootKey = "mcp";
+    envKey = "environment";
+    servers = cfg.mcpServers;
+  };
+  mcpSecretsSpecArg = lib.optionalString (mcpSecretsSpec.entries != [ ])
+    '' --secrets-spec "${pkgs.writeText "jcc-opencode-mcp-secrets.json" (builtins.toJSON mcpSecretsSpec)}"'';
+
+  manifestDir = "${config.home.homeDirectory}/.local/state/jean-claude-code/managed";
+
   pluginSource = builtins.replaceStrings
     [ "@AGENT_TAB_BIN@" ]
     [ agentTabBin ]
@@ -59,10 +69,8 @@ in
       ".config/opencode/plugins/jcc-tab-title.js".text = pluginSource;
     };
 
-    home.activation.jccOpencodeSettings = lib.mkIf (settingsOverlay != { }) (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${mergeJsonBin} "${config.home.homeDirectory}/.config/opencode/opencode.json" "${settingsOverlayFile}" 0644
-      ''
-    );
+    home.activation.jccOpencodeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${mergeJsonBin} --manifest "${manifestDir}/opencode-settings.json"${mcpSecretsSpecArg} "${config.home.homeDirectory}/.config/opencode/opencode.json" "${settingsOverlayFile}" 0644
+    '';
   };
 }

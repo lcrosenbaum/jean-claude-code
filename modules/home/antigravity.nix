@@ -48,19 +48,36 @@ let
     else
       {
         url = srv.url;
-      }
+      } // lib.optionalAttrs (srv.headers != { }) { inherit (srv) headers; }
   ) enabledMcp;
 
-  mcpOverlayFile = pkgs.writeText "jcc-antigravity-mcp.json" (builtins.toJSON {
-    mcpServers = antigravityMcpServers;
-  });
+  mcpOverlayFile = pkgs.writeText "jcc-antigravity-mcp.json" (builtins.toJSON (
+    lib.optionalAttrs (antigravityMcpServers != { }) {
+      mcpServers = antigravityMcpServers;
+    }
+  ));
+
+  mcpSecretsSpec = cfg._internal.mkMcpSecretsSpec {
+    rootKey = "mcpServers";
+    envKey = "env";
+    servers = cfg.mcpServers;
+  };
+  mcpSecretsSpecArg = lib.optionalString (mcpSecretsSpec.entries != [ ])
+    '' --secrets-spec "${pkgs.writeText "jcc-antigravity-mcp-secrets.json" (builtins.toJSON mcpSecretsSpec)}"'';
+
+  manifestDir = "${config.home.homeDirectory}/.local/state/jean-claude-code/managed";
+
+  # Avoid duplicating commands whose names already exist as enabled agent-skills-nix skills.
+  enabledSkills = lib.optionals (cfg.skills.enable && config.programs.agent-skills.enable)
+    config.programs.agent-skills.skills.enable;
+  antigravityCommands = lib.filterAttrs (name: _: !(builtins.elem name enabledSkills)) cfg.commands;
 
   pluginCommandFiles = lib.mapAttrs' (name: cmd: {
     name = ".gemini/config/plugins/jcc-commands/skills/${name}/SKILL.md";
     value = {
       text = cfg._internal.renderAntigravitySkill name cmd;
     };
-  }) cfg.commands;
+  }) antigravityCommands;
 in
 {
   config = lib.mkIf (cfg.enable && cfg.antigravity.enable) {
@@ -73,7 +90,7 @@ in
       }
     );
 
-    home.file = lib.mkIf (cfg.commands != { }) (
+    home.file = lib.mkIf (antigravityCommands != { }) (
       {
         ".gemini/config/plugins/jcc-commands/plugin.json".text = builtins.toJSON {
           name = "jcc-commands";
@@ -81,16 +98,12 @@ in
       } // pluginCommandFiles
     );
 
-    home.activation.jccAntigravityHooks = lib.mkIf (hooksOverlay != { }) (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${mergeJsonBin} "${config.home.homeDirectory}/.gemini/config/hooks.json" "${hooksOverlayFile}" 0644
-      ''
-    );
+    home.activation.jccAntigravityHooks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${mergeJsonBin} --manifest "${manifestDir}/antigravity-hooks.json" "${config.home.homeDirectory}/.gemini/config/hooks.json" "${hooksOverlayFile}" 0644
+    '';
 
-    home.activation.jccAntigravityMcp = lib.mkIf (enabledMcp != { }) (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${mergeJsonBin} "${config.home.homeDirectory}/.gemini/config/mcp_config.json" "${mcpOverlayFile}" 0644
-      ''
-    );
+    home.activation.jccAntigravityMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${mergeJsonBin} --manifest "${manifestDir}/antigravity-mcp.json"${mcpSecretsSpecArg} "${config.home.homeDirectory}/.gemini/config/mcp_config.json" "${mcpOverlayFile}" 0644
+    '';
   };
 }

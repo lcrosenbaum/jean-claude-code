@@ -17,10 +17,10 @@ STATUS: Active
 TAGS: verification, flake, testing
 TITLE: Automated nix flake check Suite
 STATEMENT: >>>
-``nix flake check`` shall validate Home Manager module evaluation (including representative enable-flag combinations), canonical symlink and zero-duplication invariants, bundled skill structure (``SKILL.md`` presence and required YAML frontmatter), and syntax/unit checks for hook and helper scripts across supported systems.
+``nix flake check`` shall validate Home Manager module evaluation (including representative enable-flag combinations, ``bash`` and ``zsh`` integrations, and Darwin-safe evaluation), canonical symlink and zero-duplication invariants, bundled skill structure (``SKILL.md`` presence and required YAML frontmatter), syntax and unit checks for shell helper scripts (``shellcheck`` plus functional tests), ``zsh -n`` / ``bash -n`` checks on generated shell snippets, Node syntax (``node --check``) and mock-context event-handler tests for ``plugins/opencode-tab-title.js``, and repository hygiene checks across supported systems.
 <<<
 RATIONALE: >>>
-Testing module evaluation and invariants automatically prevents broken Home Manager configurations, accidental file copies, malformed skill metadata, or syntax errors in cross-platform shell and plugin scripts from reaching consumer machines.
+Testing module evaluation, scripts, shell snippets, plugins, and invariants automatically prevents broken Home Manager configurations, accidental file copies, malformed skill metadata, or regressions in cross-platform shell and plugin code from reaching consumer machines.
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -64,10 +64,10 @@ STATUS: Active
 TAGS: security, privacy, reuse
 TITLE: Repository Modularity and Hygiene
 STATEMENT: >>>
-``jean-claude-code`` shall not contain secrets, API keys, personal tokens, host-specific names, or hard references to specific consumer repositories, ensuring the flake remains self-contained and safe to reuse across independent hosts and environments.
+``jean-claude-code`` shall not contain secrets, API keys, personal tokens, host-specific names, or hard references to specific consumer repositories, ensuring the flake remains self-contained and safe to reuse across independent hosts and environments. ``nix flake check`` shall automatically enforce repository hygiene invariants, including verifying that ``CLAUDE.md`` remains a relative symlink to ``AGENTS.md`` and scanning repository files for common accidental secret patterns.
 <<<
 RATIONALE: >>>
-Decoupling the module from any specific host configuration only fulfills its modularity goal if the repository itself stays clean of sensitive or environment-specific data.
+Decoupling the module from any specific host configuration only fulfills its modularity goal if the repository itself stays clean of sensitive or environment-specific data. Automating symlink and secret-pattern checks catches regressions early.
 <<<
 RELATIONS:
 - TYPE: Parent

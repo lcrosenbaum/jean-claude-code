@@ -8,6 +8,55 @@
 let
   cfg = config.programs.agents;
 
+  secretRefType = lib.types.oneOf [
+    lib.types.str
+    (lib.types.submodule {
+      options = {
+        file = lib.mkOption {
+          type = lib.types.str;
+          description = "Runtime path to a file holding the secret value (e.g., sops-nix secret path). Never stored in /nix/store.";
+        };
+
+        prefix = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          description = "Optional literal prefix prepended to the secret value (e.g., \"Bearer \").";
+        };
+      };
+    })
+  ];
+
+  normalizeSecretMap = mapVal:
+    lib.mapAttrsToList (key: ref:
+      if builtins.isString ref then
+        { inherit key; file = ref; prefix = ""; }
+      else
+        { inherit key; file = ref.file; prefix = ref.prefix; }
+    ) mapVal;
+
+  mkMcpSecretsSpec = { rootKey, envKey, servers }:
+    let
+      stdioEntries = lib.filter (e: e.envFiles != [ ] || e.secretMap != [ ]) (
+        lib.mapAttrsToList (name: srv: {
+          targetPath = [ rootKey name envKey ];
+          envFiles = srv.envFiles;
+          jsonFiles = [ ];
+          secretMap = normalizeSecretMap srv.secretEnv;
+        }) (lib.filterAttrs (_: srv: srv.enabled && srv.command != null) servers)
+      );
+      httpEntries = lib.filter (e: e.jsonFiles != [ ] || e.secretMap != [ ]) (
+        lib.mapAttrsToList (name: srv: {
+          targetPath = [ rootKey name "headers" ];
+          envFiles = [ ];
+          jsonFiles = lib.optional (srv.headersFile != null) srv.headersFile;
+          secretMap = normalizeSecretMap srv.secretHeaders;
+        }) (lib.filterAttrs (_: srv: srv.enabled && srv.url != null) servers)
+      );
+    in
+    {
+      entries = stdioEntries ++ httpEntries;
+    };
+
   mcpServerModule = lib.types.submodule {
     options = {
       enabled = lib.mkOption {
@@ -31,7 +80,19 @@ let
       env = lib.mkOption {
         type = lib.types.attrsOf lib.types.str;
         default = { };
-        description = "Environment variables for local stdio MCP servers.";
+        description = "Non-secret environment variables for local stdio MCP servers (stored in /nix/store).";
+      };
+
+      envFiles = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Runtime .env file paths parsed into env/environment at activation time (never stored in /nix/store).";
+      };
+
+      secretEnv = lib.mkOption {
+        type = lib.types.attrsOf secretRefType;
+        default = { };
+        description = "Map of env variable names to runtime secret file paths (or { file, prefix }), e.g., config.sops.secrets.<name>.path.";
       };
 
       url = lib.mkOption {
@@ -43,7 +104,19 @@ let
       headers = lib.mkOption {
         type = lib.types.attrsOf lib.types.str;
         default = { };
-        description = "HTTP headers for remote MCP servers.";
+        description = "Non-secret HTTP headers for remote MCP servers (stored in /nix/store).";
+      };
+
+      headersFile = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Runtime JSON object file path merged into headers at activation time (e.g., sops template path).";
+      };
+
+      secretHeaders = lib.mkOption {
+        type = lib.types.attrsOf secretRefType;
+        default = { };
+        description = "Map of HTTP header names to runtime secret file paths (or { file, prefix }), e.g., { file = config.sops.secrets.tok.path; prefix = \"Bearer \"; }.";
       };
     };
   };
@@ -420,13 +493,30 @@ in
         readOnly = true;
         internal = true;
       };
+
+      mkMcpSecretsSpec = lib.mkOption {
+        type = lib.types.anything;
+        default = mkMcpSecretsSpec;
+        readOnly = true;
+        internal = true;
+      };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = lib.mapAttrsToList (name: srv: {
-      assertion = (!srv.enabled) || ((srv.command != null) != (srv.url != null));
-      message = "programs.agents.mcpServers.${name}: specify exactly one of `command` (stdio) or `url` (Streamable HTTP).";
-    }) cfg.mcpServers;
+    assertions = lib.flatten (lib.mapAttrsToList (name: srv: [
+      {
+        assertion = (!srv.enabled) || ((srv.command != null) != (srv.url != null));
+        message = "programs.agents.mcpServers.${name}: specify exactly one of `command` (stdio) or `url` (Streamable HTTP).";
+      }
+      {
+        assertion = (!srv.enabled) || (srv.url == null) || (srv.envFiles == [ ] && srv.secretEnv == { });
+        message = "programs.agents.mcpServers.${name}: `envFiles` and `secretEnv` apply only to stdio (`command`) servers.";
+      }
+      {
+        assertion = (!srv.enabled) || (srv.command == null) || (srv.headersFile == null && srv.secretHeaders == { });
+        message = "programs.agents.mcpServers.${name}: `headersFile` and `secretHeaders` apply only to remote HTTP (`url`) servers.";
+      }
+    ]) cfg.mcpServers);
   };
 }

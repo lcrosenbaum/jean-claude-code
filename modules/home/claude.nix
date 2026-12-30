@@ -53,9 +53,21 @@ let
       } // lib.optionalAttrs (srv.headers != { }) { inherit (srv) headers; }
   ) enabledMcp;
 
-  mcpOverlayFile = pkgs.writeText "jcc-claude-mcp.json" (builtins.toJSON {
-    mcpServers = claudeMcpServers;
-  });
+  mcpOverlayFile = pkgs.writeText "jcc-claude-mcp.json" (builtins.toJSON (
+    lib.optionalAttrs (claudeMcpServers != { }) {
+      mcpServers = claudeMcpServers;
+    }
+  ));
+
+  mcpSecretsSpec = cfg._internal.mkMcpSecretsSpec {
+    rootKey = "mcpServers";
+    envKey = "env";
+    servers = cfg.mcpServers;
+  };
+  mcpSecretsSpecArg = lib.optionalString (mcpSecretsSpec.entries != [ ])
+    '' --secrets-spec "${pkgs.writeText "jcc-claude-mcp-secrets.json" (builtins.toJSON mcpSecretsSpec)}"'';
+
+  manifestDir = "${config.home.homeDirectory}/.local/state/jean-claude-code/managed";
 
   commandFiles = lib.mapAttrs' (name: cmd: {
     name = ".claude/commands/${name}.md";
@@ -78,13 +90,11 @@ in
     home.file = commandFiles;
 
     home.activation.jccClaudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${mergeJsonBin} "${config.home.homeDirectory}/.claude/settings.json" "${settingsOverlayFile}" 0644
+      run ${mergeJsonBin} --manifest "${manifestDir}/claude-settings.json" "${config.home.homeDirectory}/.claude/settings.json" "${settingsOverlayFile}" 0644
     '';
 
-    home.activation.jccClaudeMcp = lib.mkIf (enabledMcp != { }) (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${mergeJsonBin} "${config.home.homeDirectory}/.claude.json" "${mcpOverlayFile}" 0600
-      ''
-    );
+    home.activation.jccClaudeMcp = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${mergeJsonBin} --manifest "${manifestDir}/claude-mcp.json"${mcpSecretsSpecArg} "${config.home.homeDirectory}/.claude.json" "${mcpOverlayFile}" 0600
+    '';
   };
 }

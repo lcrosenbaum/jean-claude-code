@@ -122,13 +122,13 @@ TITLE: Shared MCP Servers and Custom Commands
 [REQUIREMENT]
 UID: REQ-EXT-007
 STATUS: Active
-TAGS: mcp, ssot
-TITLE: Unified MCP Server Configuration
+TAGS: mcp, ssot, security
+TITLE: Unified MCP Server Configuration and Runtime Secrets
 STATEMENT: >>>
-The agents module shall allow MCP servers to be defined once and shall project them into each enabled agent's native MCP configuration format: Claude Code MCP configuration, Antigravity ``~/.gemini/config/mcp_config.json``, and OpenCode2 ``opencode.json``.
+The agents module shall allow MCP servers to be defined once and shall project them—including remote Streamable HTTP ``headers``—consistently into each enabled agent's native MCP configuration format: Claude Code MCP configuration, Antigravity ``~/.gemini/config/mcp_config.json``, and OpenCode2 ``opencode.json``. Credentials shall never be forced into the world-readable Nix store: the module shall support runtime-resolved secret injection via both file bundles (``envFiles``, ``headersFile``) and per-key secret file maps (``secretEnv``, ``secretHeaders``, compatible with ``sops-nix`` paths and optional value prefixes such as ``"Bearer "``), resolved only at Home Manager activation time with ``0600`` target permissions.
 <<<
 RATIONALE: >>>
-Defining MCP servers separately for each agent leads to mismatched tool availability and duplicated command arguments. Translating a single canonical definition into each agent's schema ensures consistent tool access across all three CLIs.
+Defining MCP servers separately for each agent leads to mismatched tool availability and silently dropped headers. Resolving credentials solely from runtime files at activation time keeps secrets out of ``/nix/store`` while supporting both ``.env``/JSON bundles and individual secret files such as ``sops-nix`` secrets.
 <<<
 COMMENT: >>>
 Antigravity requires Streamable HTTP (``url``) for remote MCP servers and does not support legacy SSE endpoints directly. Projection logic should document or reject unsupported transports explicitly.
@@ -145,10 +145,10 @@ STATUS: Active
 TAGS: commands, ssot
 TITLE: Shared Custom Commands
 STATEMENT: >>>
-The agents module shall allow custom commands/prompts to be defined once and shall deploy them into each enabled agent's native command or prompt discovery mechanism so identical user-invoked workflows are available across Claude Code, Antigravity, and OpenCode2.
+The agents module shall allow custom commands/prompts to be defined once and shall deploy them into each enabled agent's native command or prompt discovery mechanism so identical user-invoked workflows are available across Claude Code, Antigravity, and OpenCode2. For Antigravity (where skills natively register as slash commands), custom commands whose name already matches an enabled ``agent-skills-nix`` skill shall not be duplicated into the plugin commands directory.
 <<<
 RATIONALE: >>>
-Recurring workflows (such as invoking handoff, summarizing status, or setting up repository links) should feel identical regardless of which agent is active in the current tab.
+Recurring workflows (such as invoking handoff, summarizing status, or setting up repository links) should feel identical regardless of which agent is active in the current tab, without causing duplicate command or skill entries in Antigravity.
 <<<
 RELATIONS:
 - TYPE: Parent
