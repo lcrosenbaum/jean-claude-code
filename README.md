@@ -11,7 +11,8 @@ Codex and other agents are intentionally out of scope.
 - **Automatic `agent-skills-nix` integration**: activates [`Kyure-A/agent-skills-nix`](https://github.com/Kyure-A/agent-skills-nix) for whichever agents are enabled (explicitly targeting `$HOME/.gemini/config/skills` for Antigravity) and registers bundled skills under `skills/` (including the explicit-only `handoff` skill).
 - **Shared MCP servers & custom commands**: define once in `programs.agents.mcpServers` and `programs.agents.commands` and project natively into all three agents.
 - **Mutable settings merging**: merges declared JSON overlays into `~/.claude/settings.json`, `~/.claude.json`, `~/.gemini/config/hooks.json`, `~/.gemini/config/mcp_config.json`, and `~/.config/opencode/opencode.json` on activation without breaking runtime writes.
-- **Terminal tab topic & live status hooks**: minimal `<symbol> <topic>` titles (`⏳` working / `🛑` waiting for any input) with `agent-topic <topic>` renaming, clean restore on exit, and `$TMUX` DCS passthrough wrapping.
+- **Terminal tab topic & live status hooks**: minimal `<symbol> <topic>` titles (`⏳` working / `🛑` waiting for any input) with `agent-topic <topic>` renaming (`agent-topic --clear` to reset), clean restore on exit, NixOS `PS1` title stripping so prompts never clobber topics, and automatic `$TMUX` DCS passthrough (`allow-passthrough on`).
+- **Auto-mode CLI wrappers**: wraps `agy` (`--mode auto`), `claude` (`--permission-mode auto`), and `opencode` (`--auto`) with configurable `programs.agents.autoMode`, per-agent `autoMode`, and `defaultArgs`—automatically skipped for subcommands, `--help`/`--version`, and explicit mode overrides.
 
 ## Integration
 
@@ -48,7 +49,7 @@ inputs = {
 
 ### Optional `tmux` Setting
 
-For `tmux` DCS passthrough to propagate OSC tab titles to Windows Terminal (WSL) or Ghostty (macOS), enable:
+When `programs.tmux.enable = true`, `allow-passthrough on` is added automatically (and `agent-tab` also runs `tmux set -p allow-passthrough on` per pane). If you manage `tmux` outside Home Manager, add:
 
 ```tmux
 set -g allow-passthrough on
@@ -56,7 +57,7 @@ set -g allow-passthrough on
 
 ## Helper Commands
 
-- `agent-topic <topic>` — Rename the active session's tab topic while keeping its current status symbol.
+- `agent-topic <topic>` — Rename the active session's tab topic while keeping its current status symbol (`agent-topic --clear` resets to the directory title).
 - `agents-link-claude [--link|--if-exists|--init|--install-hook] [dir]` — Keep repository `CLAUDE.md` symlinked to `AGENTS.md` without overwriting regular files.
 
 ## Verification & Requirements (StrictDoc)

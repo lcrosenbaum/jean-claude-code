@@ -70,6 +70,7 @@
                     home.homeDirectory = "/home/testuser";
                     home.stateVersion = "25.05";
                     programs.bash.enable = true;
+                    programs.tmux.enable = true;
                   }
                   extraConfig
                 ];
@@ -153,6 +154,18 @@
               "jccOpencodeSettings activation script must be registered")
             (assertTrue (allEnabledCfg.home.file.".claude/CLAUDE.md".enable)
               "claude CLAUDE.md must be enabled")
+            (assertTrue allEnabledCfg.programs.agents.autoMode
+              "programs.agents.autoMode must default to true")
+            (assertTrue (allEnabledCfg.home.activation ? jccPrepareSkillsDirs)
+              "jccPrepareSkillsDirs activation script must be registered")
+            (assertTrue (lib.hasInfix "allow-passthrough on" allEnabledCfg.programs.tmux.extraConfig)
+              "tmux extraConfig must enable allow-passthrough on")
+            (assertTrue (lib.any (p: (p.name or "") == "claude-jcc-wrapped") allEnabledCfg.home.packages)
+              "wrapped claude package must be installed")
+            (assertTrue (lib.any (p: (p.name or "") == "agy-jcc-wrapped") allEnabledCfg.home.packages)
+              "wrapped agy package must be installed")
+            (assertTrue (lib.any (p: (p.name or "") == "opencode-jcc-wrapped") allEnabledCfg.home.packages)
+              "wrapped opencode package must be installed")
           ];
 
           selectiveOk = builtins.all (x: x) [
@@ -282,9 +295,42 @@
 
             # Fail-open with unwritable/missing target
             unset JCC_TAB_OUT
+            unset TMUX || true
             export JCC_TAB_TTY="/nonexistent/tty"
             hook_out3="$(bash ${self}/scripts/agent-tab.sh hook antigravity working)"
             test "$hook_out3" = "{}"
+
+            # Claude terminalSequence fallback when no TTY is writable outside tmux
+            claude_seq="$(bash ${self}/scripts/agent-tab.sh hook claude working)"
+            printf '%s\n' "$claude_seq" | jq -e '.terminalSequence | contains("⏳")' >/dev/null
+
+            # --- Test agent-wrapper.sh ---
+            cat >"$TMP/fake-bin" <<EOF
+#!${pkgs.bash}/bin/bash
+printf '%s\n' "\$*"
+EOF
+            chmod +x "$TMP/fake-bin"
+
+            # agy injects --mode auto and --default-arg
+            test "$(bash ${self}/scripts/agent-wrapper.sh antigravity "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 --default-arg --sandbox --)" = "--mode auto --sandbox"
+            # agy skips injection for subcommand, --help, and explicit mode override
+            test "$(bash ${self}/scripts/agent-wrapper.sh antigravity "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- login)" = "login"
+            test "$(bash ${self}/scripts/agent-wrapper.sh antigravity "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --help)" = "--help"
+            test "$(bash ${self}/scripts/agent-wrapper.sh antigravity "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --mode plan)" = "--mode plan"
+
+            # claude injects --permission-mode auto, skips doctor and explicit overrides
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 --)" = "--permission-mode auto"
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- doctor)" = "doctor"
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --permission-mode plan)" = "--permission-mode plan"
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --dangerously-skip-permissions)" = "--dangerously-skip-permissions"
+
+            # opencode injects --auto, skips mcp and explicit --auto
+            test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 --)" = "--auto"
+            test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- mcp list)" = "mcp list"
+            test "$(bash ${self}/scripts/agent-wrapper.sh opencode "$TMP/fake-bin" --auto-mode 1 --tab-enable 0 -- --auto)" = "--auto"
+
+            # auto-mode 0 disables injection
+            test "$(bash ${self}/scripts/agent-wrapper.sh claude "$TMP/fake-bin" --auto-mode 0 --tab-enable 0 -- --model sonnet)" = "--model sonnet"
 
             touch "$out"
           '';

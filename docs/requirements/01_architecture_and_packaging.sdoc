@@ -110,4 +110,21 @@ RELATIONS:
 - TYPE: Parent
   VALUE: CONS-004
 
+[REQUIREMENT]
+UID: REQ-ARCH-007
+STATUS: Active
+TAGS: architecture, wrapper, auto-mode
+TITLE: Agent CLI Wrappers with Default Parameters and Auto Mode
+STATEMENT: >>>
+The module shall wrap ``agy``, ``claude``, and ``opencode`` so interactive sessions automatically pass configurable default parameters, with auto mode enabled by default (``--mode auto`` for Antigravity, ``--permission-mode auto`` for Claude Code, and ``--auto`` for OpenCode2). Subcommands, help/version flags, and explicit mode overrides on the command line shall bypass auto-mode injection cleanly. Consumers shall be able to toggle ``autoMode`` globally or per agent and specify additional per-agent ``defaultArgs``.
+<<<
+RATIONALE: >>>
+Wrapping binaries at the module level provides consistent auto-mode defaults across interactive shells, subshells, and ``tmux`` windows without requiring repetitive flags or breaking administrative subcommands (such as ``login``, ``mcp``, ``doctor``, or ``--help``).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GOAL-001
+- TYPE: Parent
+  VALUE: GOAL-002
+
 [[/SECTION]]

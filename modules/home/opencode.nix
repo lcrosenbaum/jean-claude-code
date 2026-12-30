@@ -46,7 +46,14 @@ let
 in
 {
   config = lib.mkIf (cfg.enable && cfg.opencode.enable) {
-    home.packages = lib.optional (cfg.opencode.package != null) cfg.opencode.package;
+    home.packages = lib.optional (cfg.opencode.package != null) (
+      cfg._internal.wrapAgentPackage {
+        agentName = "opencode";
+        binName = "opencode";
+        package = cfg.opencode.package;
+        inherit (cfg.opencode) autoMode defaultArgs;
+      }
+    );
 
     home.file = commandFiles // lib.optionalAttrs cfg.terminal.enable {
       ".config/opencode/plugins/jcc-tab-title.js".text = pluginSource;

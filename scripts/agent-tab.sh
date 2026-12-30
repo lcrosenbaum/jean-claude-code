@@ -121,15 +121,22 @@ emit_title() {
   local target=""
   if [ -n "${JCC_TAB_OUT:-}" ]; then
     target="$JCC_TAB_OUT"
-  elif [ -n "${JCC_TAB_TTY:-}" ] && [ -w "$JCC_TAB_TTY" ]; then
-    target="$JCC_TAB_TTY"
-  elif [ -w /dev/tty ]; then
+  elif [ -n "${JCC_TAB_TTY:-}" ]; then
+    if [ -w "$JCC_TAB_TTY" ] && (: >"$JCC_TAB_TTY") 2>/dev/null; then
+      target="$JCC_TAB_TTY"
+    else
+      return 0
+    fi
+  elif (: >/dev/tty) 2>/dev/null; then
     target="/dev/tty"
   else
     return 0
   fi
 
   if [ -n "${TMUX:-}" ]; then
+    if [ -z "${JCC_TAB_OUT:-}" ] && command -v tmux >/dev/null 2>&1; then
+      tmux set -p allow-passthrough on >/dev/null 2>&1 || true
+    fi
     # shellcheck disable=SC1003
     printf '\033Ptmux;\033\033]0;%s\007\033\\' "$title" >"$target" 2>/dev/null || true
   else
@@ -201,12 +208,54 @@ cmd_restore() {
   emit_title "$(sanitize_text "$(basename "$PWD")")"
 }
 
+has_writable_target() {
+  if [ -n "${JCC_TAB_OUT:-}" ]; then
+    return 0
+  fi
+  if [ -n "${JCC_TAB_TTY:-}" ]; then
+    [ -w "$JCC_TAB_TTY" ] && (: >"$JCC_TAB_TTY") 2>/dev/null
+    return $?
+  fi
+  (: >/dev/tty) 2>/dev/null
+}
+
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
 cmd_hook() {
-  shift || true
-  local status="${1:-waiting}"
+  local agent="${1:-unknown}"
+  local status="${2:-waiting}"
+  case "$status" in
+    working|waiting) ;;
+    *) status="waiting" ;;
+  esac
   # Drain stdin non-destructively so upstream agents do not hit SIGPIPE.
   cat >/dev/null 2>&1 || true
+
+  local had_target=0
+  if has_writable_target; then
+    had_target=1
+  fi
+
   cmd_set_status "$status" >/dev/null 2>&1 || true
+
+  # Fallback for Claude Code when no direct TTY is writable outside tmux.
+  if [ "$agent" = "claude" ] && [ "$had_target" -eq 0 ] && [ -z "${TMUX:-}" ]; then
+    local topic symbol title escaped_title
+    topic="$(resolve_topic)"
+    symbol="$waiting_symbol"
+    if [ "$status" = "working" ]; then
+      symbol="$working_symbol"
+    fi
+    title="$(sanitize_text "${symbol} ${topic}")"
+    if [ -n "$title" ]; then
+      escaped_title="$(json_escape "$title")"
+      printf '{"terminalSequence":"\\u001b]0;%s\\u0007"}\n' "$escaped_title"
+      return 0
+    fi
+  fi
+
   # Emit strict empty JSON object for Antigravity protojson and Claude Code hooks.
   printf '{}\n'
   return 0

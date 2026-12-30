@@ -57,7 +57,14 @@ let
 in
 {
   config = lib.mkIf (cfg.enable && cfg.antigravity.enable) {
-    home.packages = lib.optional (cfg.antigravity.package != null) cfg.antigravity.package;
+    home.packages = lib.optional (cfg.antigravity.package != null) (
+      cfg._internal.wrapAgentPackage {
+        agentName = "antigravity";
+        binName = "agy";
+        package = cfg.antigravity.package;
+        inherit (cfg.antigravity) autoMode defaultArgs;
+      }
+    );
 
     home.file = lib.mkIf (cfg.commands != { }) (
       {

@@ -65,7 +65,14 @@ let
 in
 {
   config = lib.mkIf (cfg.enable && cfg.claude.enable) {
-    home.packages = lib.optional (cfg.claude.package != null) cfg.claude.package;
+    home.packages = lib.optional (cfg.claude.package != null) (
+      cfg._internal.wrapAgentPackage {
+        agentName = "claude";
+        binName = "claude";
+        package = cfg.claude.package;
+        inherit (cfg.claude) autoMode defaultArgs;
+      }
+    );
 
     home.file = commandFiles;
 

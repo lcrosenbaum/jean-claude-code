@@ -75,6 +75,38 @@ let
     text = builtins.readFile (flakeRoot + "/scripts/agent-tab.sh");
   };
 
+  agentWrapperPackage = pkgs.writeShellApplication {
+    name = "jcc-agent-wrap";
+    runtimeInputs = with pkgs; [ coreutils agentTabPackage ];
+    text = builtins.readFile (flakeRoot + "/scripts/agent-wrapper.sh");
+  };
+
+  wrapAgentPackage = { agentName, binName, package, autoMode, defaultArgs }:
+    let
+      extraFlags = lib.concatMap (arg: [ "--default-arg" arg ]) defaultArgs;
+      wrapperArgs = [
+        agentName
+        "${package}/bin/${binName}"
+        "--auto-mode"
+        (if autoMode then "1" else "0")
+        "--tab-enable"
+        (if cfg.terminal.enable then "1" else "0")
+      ] ++ extraFlags;
+    in
+    pkgs.symlinkJoin {
+      name = "${binName}-jcc-wrapped";
+      paths = [ package ];
+      postBuild = ''
+        mkdir -p "$out/bin"
+        rm -f "$out/bin/${binName}"
+        cat >"$out/bin/${binName}" <<'EOF'
+        #!/usr/bin/env bash
+        exec ${lib.getExe agentWrapperPackage} ${lib.escapeShellArgs wrapperArgs} -- "$@"
+        EOF
+        chmod +x "$out/bin/${binName}"
+      '';
+    };
+
   renderMarkdownCommand = name: cmd:
     let
       frontmatterLines =
@@ -113,6 +145,12 @@ in
   options.programs.agents = {
     enable = lib.mkEnableOption "unified configuration for Claude Code, Antigravity, and OpenCode2";
 
+    autoMode = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Enable auto mode by default in wrapped agent CLIs (agy, claude, opencode).";
+    };
+
     claude = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -125,6 +163,19 @@ in
         default = pkgs.claude-code;
         defaultText = lib.literalExpression "pkgs.claude-code";
         description = "Claude Code package to install, or null if managed externally.";
+      };
+
+      autoMode = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.autoMode;
+        defaultText = lib.literalExpression "config.programs.agents.autoMode";
+        description = "Pass --permission-mode auto to interactive claude sessions by default.";
+      };
+
+      defaultArgs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Additional default CLI arguments injected for interactive claude sessions.";
       };
 
       extraSettings = lib.mkOption {
@@ -148,6 +199,19 @@ in
         description = "Antigravity CLI package to install, or null if managed externally.";
       };
 
+      autoMode = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.autoMode;
+        defaultText = lib.literalExpression "config.programs.agents.autoMode";
+        description = "Pass --mode auto to interactive agy sessions by default.";
+      };
+
+      defaultArgs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Additional default CLI arguments injected for interactive agy sessions.";
+      };
+
       extraHooks = lib.mkOption {
         type = lib.types.attrsOf lib.types.anything;
         default = { };
@@ -167,6 +231,19 @@ in
         default = pkgs.opencode;
         defaultText = lib.literalExpression "pkgs.opencode";
         description = "OpenCode package to install, or null if managed externally.";
+      };
+
+      autoMode = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.autoMode;
+        defaultText = lib.literalExpression "config.programs.agents.autoMode";
+        description = "Pass --auto to interactive opencode sessions by default.";
+      };
+
+      defaultArgs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Additional default CLI arguments injected for interactive opencode sessions.";
       };
 
       extraSettings = lib.mkOption {
@@ -277,14 +354,20 @@ in
         enableBash = lib.mkOption {
           type = lib.types.bool;
           default = true;
-          description = "Add agent-topic and session wrappers to bash when programs.bash is enabled.";
+          description = "Add agent-topic and prompt-title integration to bash when programs.bash is enabled.";
         };
 
         enableZsh = lib.mkOption {
           type = lib.types.bool;
           default = true;
-          description = "Add agent-topic and session wrappers to zsh when programs.zsh is enabled.";
+          description = "Add agent-topic and prompt-title integration to zsh when programs.zsh is enabled.";
         };
+      };
+
+      configureTmux = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable allow-passthrough on in programs.tmux when tmux is managed by Home Manager.";
       };
     };
 
@@ -306,6 +389,20 @@ in
       agentTabPackage = lib.mkOption {
         type = lib.types.package;
         default = agentTabPackage;
+        readOnly = true;
+        internal = true;
+      };
+
+      agentWrapperPackage = lib.mkOption {
+        type = lib.types.package;
+        default = agentWrapperPackage;
+        readOnly = true;
+        internal = true;
+      };
+
+      wrapAgentPackage = lib.mkOption {
+        type = lib.types.anything;
+        default = wrapAgentPackage;
         readOnly = true;
         internal = true;
       };

@@ -67,10 +67,10 @@ STATUS: Active
 TAGS: terminal, wsl, ghostty
 TITLE: Cross-Terminal Compatibility for WSL and macOS Ghostty
 STATEMENT: >>>
-Tab title updates shall use standard OSC escape sequences compatible with Windows Terminal (WSL) and Ghostty (macOS), avoid fighting with shell prompt title hooks or built-in agent title updates, and restore the normal shell tab title cleanly when the agent process exits.
+Tab title updates shall use standard OSC escape sequences compatible with Windows Terminal (WSL) and Ghostty (macOS), avoid fighting with shell prompt title hooks or built-in agent title updates (including stripping embedded OSC 0/2 sequences from default NixOS ``/etc/bashrc`` ``PS1`` prompts when shell integration is active), and restore the normal shell tab title cleanly when the agent process exits.
 <<<
 RATIONALE: >>>
-Both Windows Terminal and Ghostty honor OSC 0/2 title updates, but conflicting writers (shell ``PROMPT_COMMAND``/``precmd`` or agent auto-titles) cause flickering or clobbered status prefixes. Restoring the title on exit keeps the tab accurate once back at the shell prompt.
+Both Windows Terminal and Ghostty honor OSC 0/2 title updates, but conflicting writers (such as NixOS ``/etc/bashrc`` ``PS1`` escapes, shell ``PROMPT_COMMAND``/``precmd`` hooks, or agent auto-titles) cause flickering or clobbered status prefixes. Restoring the title on exit keeps the tab accurate once back at the shell prompt.
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -99,10 +99,10 @@ STATUS: Active
 TAGS: terminal, tmux, format
 TITLE: tmux OSC Passthrough and Minimal Title Format
 STATEMENT: >>>
-When running inside ``tmux`` (``$TMUX`` set), OSC title escape sequences shall be wrapped using ``tmux`` DCS passthrough escaping so updates reach the outer terminal tab bar (``zellij`` is out of scope for now). The rendered tab title format shall be minimal—``<symbol> <topic>``—with no agent tag prefix (e.g., no ``[cc]``, ``[agy]``, or ``[oc]``).
+When running inside ``tmux`` (``$TMUX`` set), OSC title escape sequences shall be wrapped using ``tmux`` DCS passthrough escaping (``zellij`` is out of scope for now), and ``allow-passthrough on`` shall be enabled automatically both via ``programs.tmux`` when managed by Home Manager and per pane via ``tmux set -p allow-passthrough on`` inside ``agent-tab``. The rendered tab title format shall be minimal—``<symbol> <topic>``—with no agent tag prefix (e.g., no ``[cc]``, ``[agy]``, or ``[oc]``).
 <<<
 RATIONALE: >>>
-``tmux`` is used alongside Windows Terminal (WSL) and Ghostty (macOS) and requires DCS passthrough for OSC title updates to propagate out to the host terminal tab bar. Omitting agent prefixes keeps tab labels short and scannable while deferring unused multiplexer support.
+``tmux`` is used alongside Windows Terminal (WSL) and Ghostty (macOS) and requires both DCS passthrough escaping and ``allow-passthrough on`` for OSC title updates to propagate out to the host terminal tab bar. Omitting agent prefixes keeps tab labels short and scannable while deferring unused multiplexer support.
 <<<
 RELATIONS:
 - TYPE: Parent
